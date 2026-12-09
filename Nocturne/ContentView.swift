@@ -35,7 +35,14 @@ struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
     @State private var selectedBook: LocalBook?
     @State private var showPrivate = false
-    var visibleBooks: [LocalBook] { library.books.filter { showPrivate || !$0.isPrivate } }
+    @State private var libraryQuery = ""
+    var visibleBooks: [LocalBook] {
+        let allowed = library.books.filter { showPrivate || !$0.isPrivate }
+        let term = libraryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return allowed }
+        return allowed.filter { $0.title.localizedCaseInsensitiveContains(term) || $0.fileExtension.localizedCaseInsensitiveContains(term) }
+    }
+    var continueBooks: [LocalBook] { visibleBooks.filter { $0.lastOpened != nil }.sorted { ($0.lastOpened ?? .distantPast) > ($1.lastOpened ?? .distantPast) }.prefix(8).map { $0 } }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -50,11 +57,35 @@ struct LibraryView: View {
                         Image(systemName: "books.vertical.fill").font(.system(size: 26)).foregroundStyle(NocturnePalette.brass)
                     }.padding(18).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 16))
                     Toggle("Show private books", isOn: $showPrivate).tint(NocturnePalette.brass).font(.caption).foregroundStyle(NocturnePalette.muted)
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(NocturnePalette.muted)
+                        TextField("Search your library", text: $libraryQuery).textInputAutocapitalization(.never).autocorrectionDisabled().foregroundStyle(NocturnePalette.parchment)
+                        if !libraryQuery.isEmpty { Button { libraryQuery = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(NocturnePalette.muted) } }
+                    }.padding(12).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 11))
+                    if !continueBooks.isEmpty && libraryQuery.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("CONTINUE READING").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
+                            ForEach(continueBooks) { book in
+                                Button { selectedBook = book } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: book.fileExtension == "pdf" ? "doc.richtext" : "book.closed.fill").font(.system(size: 19)).foregroundStyle(NocturnePalette.brass).frame(width: 42, height: 52).background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 7))
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            Text(book.title).font(.system(size: 15, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(1)
+                                            Text("Opened " + (book.lastOpened?.formatted(date: .abbreviated, time: .omitted) ?? "recently")).font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+                                            ProgressView(value: book.progress).tint(NocturnePalette.brass)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(NocturnePalette.muted)
+                                    }
+                                }.buttonStyle(.plain)
+                            }
+                        }.padding(16).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+                    }
                     if visibleBooks.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "books.vertical").font(.system(size: 42)).foregroundStyle(NocturnePalette.brass)
                             Text("Your shelves are waiting").font(.system(size: 21, design: .serif)).foregroundStyle(NocturnePalette.parchment)
-                            Text("Import an EPUB, PDF, text book, or comic archive to begin your collection.").font(.system(size: 13)).foregroundStyle(NocturnePalette.muted).multilineTextAlignment(.center)
+                            Text(libraryQuery.isEmpty ? "Import an EPUB, PDF, text book, or comic archive to begin your collection." : "No books match “\(libraryQuery)”.").font(.system(size: 13)).foregroundStyle(NocturnePalette.muted).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(28).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 16))
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 18) {
