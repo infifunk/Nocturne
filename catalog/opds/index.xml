@@ -1,37 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
   <id>https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml</id>
-  <title>Nocturne — Book &amp; Comic Catalog Directory</title>
-  <updated>2026-12-09T17:00:00Z</updated>
+  <title>Nocturne — Books &amp; Comics</title>
+  <updated>2026-12-09T18:00:00Z</updated>
   <author><name>Nocturne</name><uri>https://github.com/infifunk/Nocturne</uri></author>
   <link rel="self" href="https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   <link rel="start" href="https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   <entry>
-    <title>Fireside Folio — Books, Comics &amp; Magazines</title>
-    <id>https://firesidefolio.com/opds/catalog</id>
-    <updated>2026-12-09T17:00:00Z</updated>
-    <content type="text">Large free catalog with books, comics, magazines and puzzles. Includes public-domain and openly licensed works.</content>
-    <link rel="subsection" href="https://firesidefolio.com/opds/catalog" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
-  </entry>
-  <entry>
     <title>Project Gutenberg</title>
     <id>https://www.gutenberg.org/ebooks/search.opds/</id>
-    <updated>2026-12-09T17:00:00Z</updated>
-    <content type="text">Public-domain ebooks with searchable OPDS catalog.</content>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">Search and browse public-domain ebooks.</content>
     <link rel="subsection" href="https://www.gutenberg.org/ebooks/search.opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
   <entry>
     <title>ManyBooks</title>
     <id>https://manybooks.net/opds</id>
-    <updated>2026-12-09T17:00:00Z</updated>
-    <content type="text">Free modern and classic ebooks; catalog size and availability vary.</content>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">Free and provider-authorized modern and classic ebooks; availability varies.</content>
     <link rel="subsection" href="https://manybooks.net/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
   <entry>
     <title>Unglue.it</title>
     <id>https://unglue.it/api/opds/</id>
-    <updated>2026-12-09T17:00:00Z</updated>
-    <content type="text">Free ebooks shared under open licenses.</content>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">Ebooks released under open licenses.</content>
     <link rel="subsection" href="https://unglue.it/api/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  </entry>
+  <entry>
+    <title>Wikisource — English</title>
+    <id>https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml</id>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">English works marked ready for export; catalog coverage is selective.</content>
+    <link rel="subsection" href="https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  </entry>
+  <entry>
+    <title>Open Library</title>
+    <id>https://openlibrary.org/opds</id>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">Large book discovery and lending catalog. Borrowing and access restrictions apply; OPDS 2.0.</content>
+    <link rel="subsection" href="https://openlibrary.org/opds" type="application/opds+json;profile=opds-catalog"/>
+  </entry>
+  <entry>
+    <title>Internet Archive BookServer</title>
+    <id>https://bookserver.archive.org/catalog/</id>
+    <updated>2026-12-09T18:00:00Z</updated>
+    <content type="text">Search and browse digitized books and some comic collections; item rights and download availability vary.</content>
+    <link rel="subsection" href="https://bookserver.archive.org/catalog/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
 </feed>
