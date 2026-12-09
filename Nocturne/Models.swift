@@ -73,7 +73,9 @@ final class LibraryStore: ObservableObject {
         do {
             try fm.createDirectory(at: root, withIntermediateDirectories: true)
             let data = try Data(contentsOf: metadataURL)
-            books = try JSONDecoder().decode([LocalBook].self, from: data)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            books = try decoder.decode([LocalBook].self, from: data)
         } catch {
             books = []
         }
