@@ -1,47 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
   <id>https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml</id>
-  <title>Nocturne — Unified Book &amp; Comic Catalog</title>
-  <updated>2026-12-09T16:00:00Z</updated>
-  <author>
-    <name>Nocturne</name>
-    <uri>https://github.com/infifunk/Nocturne</uri>
-  </author>
+  <title>Nocturne — Book &amp; Comic Catalog Directory</title>
+  <updated>2026-12-09T17:00:00Z</updated>
+  <author><name>Nocturne</name><uri>https://github.com/infifunk/Nocturne</uri></author>
   <link rel="self" href="https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   <link rel="start" href="https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   <entry>
+    <title>Fireside Folio — Books, Comics &amp; Magazines</title>
+    <id>https://firesidefolio.com/opds/catalog</id>
+    <updated>2026-12-09T17:00:00Z</updated>
+    <content type="text">Large free catalog with books, comics, magazines and puzzles. Includes public-domain and openly licensed works.</content>
+    <link rel="subsection" href="https://firesidefolio.com/opds/catalog" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
+  </entry>
+  <entry>
     <title>Project Gutenberg</title>
     <id>https://www.gutenberg.org/ebooks/search.opds/</id>
-    <updated>2026-12-09T16:00:00Z</updated>
-    <content type="text">Public-domain ebooks with OPDS search and downloadable formats.</content>
+    <updated>2026-12-09T17:00:00Z</updated>
+    <content type="text">Public-domain ebooks with searchable OPDS catalog.</content>
     <link rel="subsection" href="https://www.gutenberg.org/ebooks/search.opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
-  </entry>
-  <entry>
-    <title>Wikisource — English</title>
-    <id>https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml</id>
-    <updated>2026-12-09T16:00:00Z</updated>
-    <content type="text">Works marked ready for export, with downloadable reading formats.</content>
-    <link rel="subsection" href="https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
-  </entry>
-  <entry>
-    <title>Feedbooks</title>
-    <id>https://catalog.feedbooks.com/catalog/index.atom</id>
-    <updated>2026-12-09T16:00:00Z</updated>
-    <content type="text">Browse the Feedbooks catalog and its available publications.</content>
-    <link rel="subsection" href="https://catalog.feedbooks.com/catalog/index.atom" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
   <entry>
     <title>ManyBooks</title>
     <id>https://manybooks.net/opds</id>
-    <updated>2026-12-09T16:00:00Z</updated>
-    <content type="text">Browse available ebooks and formats from ManyBooks.</content>
+    <updated>2026-12-09T17:00:00Z</updated>
+    <content type="text">Free modern and classic ebooks; catalog size and availability vary.</content>
     <link rel="subsection" href="https://manybooks.net/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
   <entry>
     <title>Unglue.it</title>
     <id>https://unglue.it/api/opds/</id>
-    <updated>2026-12-09T16:00:00Z</updated>
-    <content type="text">Discover ebooks shared under open licenses.</content>
+    <updated>2026-12-09T17:00:00Z</updated>
+    <content type="text">Free ebooks shared under open licenses.</content>
     <link rel="subsection" href="https://unglue.it/api/opds/" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   </entry>
 </feed>
