@@ -221,9 +221,19 @@ struct ReaderScreen: View {
     @Environment(\.dismiss) private var dismiss
     let book: LocalBook
     @State private var text = ""
-    @State private var fontSize: Double = 19
-    @State private var showControls = true
+    @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
+    @AppStorage("nocturne.reader.typeface") private var readerTypeface = "serif"
+    @AppStorage("nocturne.reader.theme") private var readerTheme = "dark"
     @State private var loadError: String?
+    private var pageBackground: Color {
+        switch readerTheme {
+        case "parchment": return Color(red: 0.91, green: 0.86, blue: 0.75)
+        case "night": return Color(red: 0.025, green: 0.025, blue: 0.035)
+        default: return NocturnePalette.background
+        }
+    }
+    private var pageForeground: Color { readerTheme == "parchment" ? Color(red: 0.20, green: 0.16, blue: 0.12) : Color(red: 0.88, green: 0.85, blue: 0.79) }
+    private var textDesign: Font.Design { readerTypeface == "rounded" ? .rounded : (readerTypeface == "standard" ? .default : .serif) }
     var body: some View {
         NavigationStack {
             Group {
@@ -231,8 +241,8 @@ struct ReaderScreen: View {
                     PDFReaderView(url: library.fileURL(for: book))
                 } else if book.fileExtension == "txt" {
                     ScrollView {
-                        Text(text).font(.system(size: fontSize, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
-                    }.background(NocturnePalette.background)
+                        Text(text).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                    }.background(pageBackground)
                 } else if ["epub","cbz","cbr","zip"].contains(book.fileExtension) {
                     QuickLookReader(url: library.fileURL(for: book))
                 } else {
@@ -244,7 +254,11 @@ struct ReaderScreen: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() }.tint(NocturnePalette.brass) }
                 if book.fileExtension == "txt" {
-                    ToolbarItem(placement: .topBarTrailing) { Menu { Slider(value: $fontSize, in: 14...30, step: 1); Text("Text size: \(Int(fontSize)) pt") } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) } }
+                    ToolbarItem(placement: .topBarTrailing) { Menu {
+                        Section("Text size") { Slider(value: $fontSize, in: 14...30, step: 1); Text("\(Int(fontSize)) pt") }
+                        Section("Typeface") { Picker("Typeface", selection: $readerTypeface) { Text("Serif").tag("serif"); Text("Standard").tag("standard"); Text("Rounded").tag("rounded") } }
+                        Section("Page color") { Picker("Page color", selection: $readerTheme) { Text("Warm dark").tag("dark"); Text("Parchment").tag("parchment"); Text("Midnight").tag("night") } }
+                    } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) } }
                 }
             }
             .toolbarBackground(NocturnePalette.background, for: .navigationBar)
