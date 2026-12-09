@@ -80,6 +80,22 @@
       "access": "item-level rights, lending, and download restrictions vary",
       "enabled": true,
       "notes": "Legacy BookServer OPDS endpoint; compatibility should be tested in the target reader."
+    },
+    {
+      "id": "fireside-folio",
+      "name": "Fireside Folio",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://firesidefolio.com/opds/catalog",
+      "contentTypes": [
+        "ebooks",
+        "comics",
+        "magazines",
+        "puzzles"
+      ],
+      "access": "public-domain-and-openly-licensed; provider availability varies",
+      "enabled": true,
+      "notes": "Official catalog endpoint listed by provider; not yet independently validated in Asabunko."
     }
   ]
 }
