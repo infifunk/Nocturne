@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "catalogName": "Nocturne Sources",
+  "catalogName": "Nocturne Books & Comics",
   "updated": "2026-12-09",
-  "description": "Nocturne source registry. The app queries providers directly; the GitHub file is a static directory, not a search proxy.",
+  "description": "Central static registry of book and comic discovery catalogs. OPDS catalogs are browsed by the reader; availability, borrowing, licensing, and downloadable formats vary by provider.",
   "opdsDirectory": "https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml",
   "sources": [
     {
@@ -12,9 +12,9 @@
       "formatVersion": "1.2",
       "catalogURL": "https://www.gutenberg.org/ebooks/search.opds/",
       "contentTypes": [
-        "ebook"
+        "ebooks"
       ],
-      "access": "public-domain-and-open-access",
+      "access": "public-domain",
       "enabled": true
     },
     {
@@ -24,9 +24,9 @@
       "formatVersion": "1.2",
       "catalogURL": "https://manybooks.net/opds",
       "contentTypes": [
-        "ebook"
+        "ebooks"
       ],
-      "access": "provider-defined",
+      "access": "provider-defined; availability varies",
       "enabled": true
     },
     {
@@ -36,58 +36,50 @@
       "formatVersion": "1.2",
       "catalogURL": "https://unglue.it/api/opds/",
       "contentTypes": [
-        "ebook"
+        "ebooks"
       ],
       "access": "open-license",
+      "enabled": true
+    },
+    {
+      "id": "wikisource-en",
+      "name": "Wikisource English",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml",
+      "contentTypes": [
+        "ebooks",
+        "texts"
+      ],
+      "access": "public-domain-and-open-license; selective export catalog",
       "enabled": true
     },
     {
       "id": "open-library",
       "name": "Open Library",
       "type": "opds",
-      "apiVersion": "Open Library Search API",
-      "searchURLTemplate": "https://openlibrary.org/search.json?q={query}",
+      "formatVersion": "2.0",
+      "catalogURL": "https://openlibrary.org/opds",
       "contentTypes": [
         "book-discovery",
         "borrowable-editions"
       ],
-      "access": "metadata-and-borrowing; most works are not unrestricted downloads",
-      "enabled": true,
-      "formatVersion": "2.0",
-      "catalogURL": "https://openlibrary.org/opds",
-      "notes": "OPDS 2.0; older OPDS 1.2-only readers may not support it."
-    },
-    {
-      "id": "internet-archive",
-      "name": "Internet Archive",
-      "type": "search-api",
-      "apiVersion": "Advanced Search API",
-      "searchURLTemplate": "https://archive.org/advancedsearch.php?q={query}&fl[]=identifier,title,creator,year,mediatype&output=json",
-      "itemMetadataURLTemplate": "https://archive.org/metadata/{identifier}",
-      "contentTypes": [
-        "books",
-        "comics",
-        "periodicals",
-        "scanned-publications"
-      ],
-      "access": "item-level rights and download availability vary",
+      "access": "metadata-and-controlled-borrowing; not unrestricted downloads",
       "enabled": true
     },
     {
-      "id": "fireside-folio",
-      "name": "Fireside Folio",
+      "id": "internet-archive-bookserver",
+      "name": "Internet Archive BookServer",
       "type": "opds",
-      "formatVersion": "1.2",
-      "catalogURL": "https://firesidefolio.com/opds/catalog",
+      "formatVersion": "1.0-legacy",
+      "catalogURL": "https://bookserver.archive.org/catalog/",
       "contentTypes": [
-        "ebook",
-        "comic",
-        "magazine",
-        "puzzle"
+        "digitized-books",
+        "some-comic-collections"
       ],
-      "access": "free-public-catalog; public-domain-and-openly-licensed-material",
+      "access": "item-level rights, lending, and download restrictions vary",
       "enabled": true,
-      "notes": "Public OPDS catalog. Includes a broad selection of free books, comics, magazines and puzzles; not a catalog of all copyrighted commercial works."
+      "notes": "Legacy BookServer OPDS endpoint; compatibility should be tested in the target reader."
     }
   ]
 }
