@@ -1,10 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PDFKit
+import QuickLook
 
 struct RootView: View {
     @EnvironmentObject private var catalog: CatalogViewModel
     @State private var selectedTab = AppTab.library
-
     var body: some View {
         TabView(selection: $selectedTab) {
             LibraryView().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
@@ -17,7 +18,6 @@ struct RootView: View {
         .task { await catalog.loadRegistryAndDiscover() }
     }
 }
-
 enum AppTab: Hashable { case library, discover, importBook, search, settings }
 
 struct ScreenHeader: View {
@@ -32,78 +32,59 @@ struct ScreenHeader: View {
 }
 
 struct LibraryView: View {
-    @State private var shelfPage = 0
-    private let shelfNames = ["Saved for Later", "The Classics", "Graphic Stories"]
+    @EnvironmentObject private var library: LibraryStore
+    @State private var selectedBook: LocalBook?
+    @State private var showPrivate = false
+    var visibleBooks: [LocalBook] { library.books.filter { showPrivate || !$0.isPrivate } }
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 22) {
                     ScreenHeader(eyebrow: "A quieter kind of escape", title: "Your Library")
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("WELCOME BACK").font(.system(size: 10, weight: .semibold)).tracking(2).foregroundStyle(NocturnePalette.muted)
-                            Text("The evening is yours.").font(.system(size: 20, design: .serif)).foregroundStyle(NocturnePalette.parchment)
+                            Text("YOUR PERSONAL COLLECTION").font(.system(size: 10, weight: .semibold)).tracking(1.6).foregroundStyle(NocturnePalette.brass)
+                            Text("\(visibleBooks.count) books on your shelves").font(.system(size: 19, design: .serif)).foregroundStyle(NocturnePalette.parchment)
                         }
                         Spacer()
-                        Image(systemName: "moon.stars").font(.system(size: 25)).foregroundStyle(NocturnePalette.brass)
-                    }.padding(18).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 18))
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("YOUR BOOKSHELF").font(.system(size: 11, weight: .semibold)).tracking(2).foregroundStyle(NocturnePalette.brass)
-                            Spacer()
-                            Text("SHELF \(shelfPage + 1) OF 3").font(.system(size: 9, weight: .medium)).tracking(1.2).foregroundStyle(NocturnePalette.muted)
-                        }
-                        HStack(spacing: 10) {
-                            ForEach(0..<3, id: \.self) { index in
-                                RoundedRectangle(cornerRadius: 4).fill(index == shelfPage ? NocturnePalette.brass : NocturnePalette.raised).frame(height: 3)
+                        Image(systemName: "books.vertical.fill").font(.system(size: 26)).foregroundStyle(NocturnePalette.brass)
+                    }.padding(18).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 16))
+                    Toggle("Show private books", isOn: $showPrivate).tint(NocturnePalette.brass).font(.caption).foregroundStyle(NocturnePalette.muted)
+                    if visibleBooks.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "books.vertical").font(.system(size: 42)).foregroundStyle(NocturnePalette.brass)
+                            Text("Your shelves are waiting").font(.system(size: 21, design: .serif)).foregroundStyle(NocturnePalette.parchment)
+                            Text("Import an EPUB, PDF, text book, or comic archive to begin your collection.").font(.system(size: 13)).foregroundStyle(NocturnePalette.muted).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity).padding(28).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 16))
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 18) {
+                            ForEach(visibleBooks) { book in
+                                Button { selectedBook = book } label: {
+                                    VStack(alignment: .leading, spacing: 7) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 8).fill(NocturnePalette.raised)
+                                            VStack(spacing: 10) {
+                                                Image(systemName: book.fileExtension == "pdf" ? "doc.richtext" : (["cbz","cbr","zip"].contains(book.fileExtension) ? "rectangle.stack" : "book.closed.fill"))
+                                                    .font(.system(size: 35)).foregroundStyle(NocturnePalette.brass)
+                                                Text(book.displayFormat).font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(NocturnePalette.parchment)
+                                            }
+                                        }.frame(height: 150)
+                                        Text(book.title).font(.system(size: 15, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                                        if book.isPrivate { Label("Private", systemImage: "lock.fill").font(.system(size: 9)).foregroundStyle(NocturnePalette.brass) }
+                                        if book.progress > 0 { ProgressView(value: book.progress).tint(NocturnePalette.brass) }
+                                    }
+                                }.buttonStyle(.plain).contextMenu {
+                                    Button { library.togglePrivate(book) } label: { Label(book.isPrivate ? "Make public" : "Mark private", systemImage: "lock") }
+                                    Button(role: .destructive) { library.remove(book) } label: { Label("Remove from library", systemImage: "trash") }
+                                }
                             }
                         }
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12).fill(NocturnePalette.raised)
-                            VStack(spacing: 0) {
-                                Spacer()
-                                HStack(alignment: .bottom, spacing: 9) {
-                                    ForEach(0..<5, id: \.self) { i in
-                                        RoundedRectangle(cornerRadius: 3).fill([NocturnePalette.burgundy, Color(red:0.28,green:0.25,blue:0.18), Color(red:0.22,green:0.28,blue:0.23), Color(red:0.38,green:0.29,blue:0.18), Color(red:0.25,green:0.19,blue:0.17)][(i + shelfPage) % 5])
-                                            .frame(width: 43, height: CGFloat([132, 150, 120, 142, 128][i]))
-                                            .overlay(alignment: .center) { Text("✦").font(.system(size: 12)).foregroundStyle(NocturnePalette.parchment.opacity(0.7)) }
-                                    }
-                                }.padding(.bottom, 0)
-                                Rectangle().fill(NocturnePalette.brass.opacity(0.7)).frame(height: 5)
-                                Rectangle().fill(NocturnePalette.panel).frame(height: 13)
-                            }.padding(.horizontal, 16)
-                        }.frame(height: 190)
-                        Text(shelfNames[shelfPage]).font(.system(size: 18, design: .serif)).foregroundStyle(NocturnePalette.parchment)
-                        HStack {
-                            Button { shelfPage = max(0, shelfPage - 1) } label: { Label("Previous", systemImage: "chevron.left").font(.caption) }.disabled(shelfPage == 0)
-                            Spacer()
-                            Button { shelfPage = min(2, shelfPage + 1) } label: { Label("Next shelf", systemImage: "chevron.right").font(.caption) }.disabled(shelfPage == 2)
-                        }.tint(NocturnePalette.brass)
-                    }.padding(18).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 18))
-                    EditorialSection(title: "Continue Reading", subtitle: "Pick up where the story paused", symbol: "bookmark")
-                    EditorialSection(title: "Recently Added", subtitle: "New arrivals to your collection", symbol: "sparkles")
-                    EditorialSection(title: "Reading Progress", subtitle: "Your pages, your pace", symbol: "chart.bar")
+                    }
+                    Text("BOOKS STAY ON THIS DEVICE").font(.system(size: 9, weight: .semibold)).tracking(1.8).foregroundStyle(NocturnePalette.muted).frame(maxWidth: .infinity).padding(.top, 8)
                 }.padding(20)
-            }
-            .background(NocturnePalette.background.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
+            }.background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         }
-    }
-}
-
-struct EditorialSection: View {
-    let title: String; let subtitle: String; let symbol: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.system(size: 21, design: .serif)).foregroundStyle(NocturnePalette.parchment)
-                Spacer()
-                Image(systemName: symbol).foregroundStyle(NocturnePalette.brass)
-            }
-            Text(subtitle).font(.system(size: 12)).foregroundStyle(NocturnePalette.muted)
-            RoundedRectangle(cornerRadius: 12).fill(NocturnePalette.panel).frame(height: 74)
-                .overlay(Text("Your reading journey will appear here.").font(.system(size: 12)).foregroundStyle(NocturnePalette.muted))
-        }
+        .sheet(item: $selectedBook) { book in ReaderScreen(book: book) }
     }
 }
 
@@ -117,18 +98,13 @@ struct DiscoverView: View {
                     Text("BOOKS & COMICS FROM YOUR CATALOGS").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
                     if catalog.isLoading && catalog.discoverBooks.isEmpty { ProgressView("Gathering the catalogs…").tint(NocturnePalette.brass).padding(.vertical, 30) }
                     if let error = catalog.errorMessage { Text(error).font(.caption).foregroundStyle(NocturnePalette.muted).padding(12).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 10)) }
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 18) {
-                        ForEach(catalog.discoverBooks) { book in BookTile(book: book) }
-                    }
-                    if catalog.discoverBooks.isEmpty && !catalog.isLoading {
-                        Button("Try again") { Task { await catalog.loadRegistryAndDiscover() } }.tint(NocturnePalette.brass)
-                    }
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 18) { ForEach(catalog.discoverBooks) { BookTile(book: $0) } }
+                    if catalog.discoverBooks.isEmpty && !catalog.isLoading { Button("Try again") { Task { await catalog.loadRegistryAndDiscover() } }.tint(NocturnePalette.brass) }
                 }.padding(20)
             }.background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         }
     }
 }
-
 struct BookTile: View {
     let book: Book
     var body: some View {
@@ -136,8 +112,7 @@ struct BookTile: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 8).fill(NocturnePalette.raised)
                 if let url = book.coverURL {
-                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass) }
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass) }.clipShape(RoundedRectangle(cornerRadius: 8))
                 } else { Image(systemName: "book.closed").font(.system(size: 35)).foregroundStyle(NocturnePalette.brass) }
             }.frame(height: 178)
             Text(book.title).font(.system(size: 14, weight: .medium, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(2)
@@ -156,9 +131,7 @@ struct SearchView: View {
                 ScreenHeader(eyebrow: "Find your next story", title: "Search")
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(NocturnePalette.muted)
-                    TextField("Title, author, or keyword", text: $query)
-                        .textInputAutocapitalization(.never).submitLabel(.search)
-                        .onSubmit { Task { await catalog.search(query) } }
+                    TextField("Title, author, or keyword", text: $query).textInputAutocapitalization(.never).submitLabel(.search).onSubmit { Task { await catalog.search(query) } }
                     if !query.isEmpty { Button { query = ""; catalog.searchResults = [] } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(NocturnePalette.muted) } }
                 }.padding(13).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 12))
                 if catalog.isLoading { ProgressView().tint(NocturnePalette.brass) }
@@ -166,27 +139,26 @@ struct SearchView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(catalog.searchResults) { book in
                             HStack(spacing: 12) {
-                                RoundedRectangle(cornerRadius: 5).fill(NocturnePalette.raised).frame(width: 54, height: 74)
-                                    .overlay(Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass))
+                                Image(systemName: "book.closed").frame(width: 54, height: 74).background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 5)).foregroundStyle(NocturnePalette.brass)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(book.title).font(.system(size: 15, design: .serif)).foregroundStyle(NocturnePalette.parchment)
                                     Text(book.authorLine).font(.caption).foregroundStyle(NocturnePalette.muted)
                                     Text(book.sourceName).font(.system(size: 10)).foregroundStyle(NocturnePalette.brass)
-                                }
-                                Spacer()
+                                }; Spacer()
                             }
                         }
                     }
-                }
-                Spacer()
+                }; Spacer()
             }.padding(20).background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         }
     }
 }
 
 struct ImportView: View {
+    @EnvironmentObject private var library: LibraryStore
     @State private var showingImporter = false
-    @State private var importedName: String?
+    @State private var status: String?
+    @State private var failed = false
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 22) {
@@ -194,55 +166,119 @@ struct ImportView: View {
                 VStack(spacing: 14) {
                     Image(systemName: "doc.badge.plus").font(.system(size: 42)).foregroundStyle(NocturnePalette.brass)
                     Text("Add a book to Nocturne").font(.system(size: 21, design: .serif)).foregroundStyle(NocturnePalette.parchment)
-                    Text("Choose a compatible file from Files. Imported books will be added to your personal library in a later build.").font(.system(size: 13)).foregroundStyle(NocturnePalette.muted).multilineTextAlignment(.center)
+                    Text("Files are copied into Nocturne and remain available offline. Supported: EPUB, PDF, TXT, CBZ, CBR and ZIP.").font(.system(size: 13)).foregroundStyle(NocturnePalette.muted).multilineTextAlignment(.center)
                     Button { showingImporter = true } label: { Label("Choose a file", systemImage: "folder").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 22).padding(.vertical, 13).background(NocturnePalette.brass, in: Capsule()).foregroundStyle(NocturnePalette.background) }
                 }.frame(maxWidth: .infinity).padding(28).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 18))
-                if let importedName { Text("Selected: \(importedName)").font(.caption).foregroundStyle(NocturnePalette.muted) }
+                if let status { Text(status).font(.caption).foregroundStyle(failed ? .red : NocturnePalette.brass).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 10)) }
                 Spacer()
             }.padding(20).background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.epub, .pdf, .plainText, .zip, .data], allowsMultipleSelection: false) { result in
-            if case .success(let urls) = result { importedName = urls.first?.lastPathComponent }
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                do { try library.importFile(url); status = "Added \(url.deletingPathExtension().lastPathComponent) to your library."; failed = false }
+                catch { status = error.localizedDescription; failed = true }
+            case .failure(let error): status = error.localizedDescription; failed = true
+            }
         }
     }
 }
 
+struct ReaderScreen: View {
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+    let book: LocalBook
+    @State private var text = ""
+    @State private var fontSize: Double = 19
+    @State private var showControls = true
+    @State private var loadError: String?
+    var body: some View {
+        NavigationStack {
+            Group {
+                if book.fileExtension == "pdf" {
+                    PDFReaderView(url: library.fileURL(for: book))
+                } else if book.fileExtension == "txt" {
+                    ScrollView {
+                        Text(text).font(.system(size: fontSize, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                    }.background(NocturnePalette.background)
+                } else if ["epub","cbz","cbr","zip"].contains(book.fileExtension) {
+                    QuickLookReader(url: library.fileURL(for: book))
+                } else {
+                    ContentUnavailableView("Can't open this format", systemImage: "doc.questionmark")
+                }
+            }
+            .background(NocturnePalette.background)
+            .navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() }.tint(NocturnePalette.brass) }
+                if book.fileExtension == "txt" {
+                    ToolbarItem(placement: .topBarTrailing) { Menu { Slider(value: $fontSize, in: 14...30, step: 1); Text("Text size: \(Int(fontSize)) pt") } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) } }
+                }
+            }
+            .toolbarBackground(NocturnePalette.background, for: .navigationBar)
+        }
+        .task {
+            library.markOpened(book)
+            if book.fileExtension == "txt" {
+                do { text = try String(contentsOf: library.fileURL(for: book), encoding: .utf8) }
+                catch { loadError = error.localizedDescription }
+            }
+        }
+    }
+}
+
+struct PDFReaderView: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.backgroundColor = UIColor(red: 0.075, green: 0.067, blue: 0.061, alpha: 1)
+        view.document = PDFDocument(url: url)
+        return view
+    }
+    func updateUIView(_ uiView: PDFView, context: Context) {}
+}
+
+struct QuickLookReader: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    }
+}
+
 struct SettingsView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @State private var confirmDelete = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     ScreenHeader(eyebrow: "Make it yours", title: "Settings")
-                    settingsGroup("Appearance", rows: [("Seasonal themes", "A little atmosphere for every season", "leaf"), ("Reader appearance", "Type, color, and page style", "textformat")])
-                    settingsGroup("Privacy", rows: [("Private Reading", "Keep selected books out of history", "lock")])
-                    settingsGroup("Library & Data", rows: [("Backup & Restore", "Protect your library and progress", "externaldrive"), ("Storage", "Manage downloaded books", "internaldrive")])
-                    settingsGroup("Catalogs", rows: [("Source registry", "GitHub · Nocturne catalog", "books.vertical")])
-                    Text("NOCTURNE · EARLY DEVELOPMENT").font(.system(size: 9, weight: .semibold)).tracking(2).foregroundStyle(NocturnePalette.muted).frame(maxWidth: .infinity).padding(.top, 10)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("LIBRARY STORAGE").font(.system(size: 10, weight: .semibold)).tracking(1.8).foregroundStyle(NocturnePalette.brass)
+                        HStack { Label("Books stored on device", systemImage: "internaldrive"); Spacer(); Text(ByteCountFormatter.string(fromByteCount: library.storageBytes, countStyle: .file)).foregroundStyle(NocturnePalette.brass) }.font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment).padding(14).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 12))
+                        HStack { Text("Imported books"); Spacer(); Text("\(library.books.count)").foregroundStyle(NocturnePalette.brass) }.font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment).padding(14).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 12))
+                        Button(role: .destructive) { confirmDelete = true } label: { Label("Remove All Books", systemImage: "trash").frame(maxWidth: .infinity).padding(14).background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12)) }.disabled(library.books.isEmpty)
+                    }
+                    Text("NOCTURNE · YOUR BOOKS ARE STORED LOCALLY").font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(NocturnePalette.muted).frame(maxWidth: .infinity).padding(.top, 10)
                 }.padding(20)
             }.background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
-        }
-    }
-    private func settingsGroup(_ title: String, rows: [(String, String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.8).foregroundStyle(NocturnePalette.brass)
-            VStack(spacing: 0) {
-                ForEach(rows, id: \.0) { row in
-                    HStack(spacing: 13) {
-                        Image(systemName: row.2).foregroundStyle(NocturnePalette.brass).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(row.0).font(.system(size: 15, design: .serif)).foregroundStyle(NocturnePalette.parchment)
-                            Text(row.1).font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(NocturnePalette.muted)
-                    }.padding(14)
-                    if row.0 != rows.last?.0 { Divider().overlay(NocturnePalette.muted.opacity(0.2)).padding(.leading, 50) }
-                }
-            }.background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+        }.confirmationDialog("Remove every imported book from this device?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Remove All Books", role: .destructive) { library.removeAll() }
         }
     }
 }
-
-extension UTType {
-    static let epub = UTType(filenameExtension: "epub") ?? .data
-}
+extension UTType { static let epub = UTType(filenameExtension: "epub") ?? .data }
