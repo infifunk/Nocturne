@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "catalogName": "Nocturne Sources",
+  "updated": "2026-12-09",
+  "description": "Central source directory used by Nocturne. The app connects directly to each provider; this file is not a proxy or download host.",
+  "opdsDirectory": "https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/opds/index.xml",
+  "sources": [
+    {
+      "id": "project-gutenberg",
+      "name": "Project Gutenberg",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://www.gutenberg.org/ebooks/search.opds/",
+      "contentTypes": [
+        "ebook"
+      ],
+      "access": "public-domain-and-open-access",
+      "enabled": true
+    },
+    {
+      "id": "wikisource-en",
+      "name": "Wikisource (English)",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml",
+      "contentTypes": [
+        "ebook",
+        "text"
+      ],
+      "access": "open-access",
+      "enabled": true
+    },
+    {
+      "id": "feedbooks",
+      "name": "Feedbooks",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://catalog.feedbooks.com/catalog/index.atom",
+      "contentTypes": [
+        "ebook"
+      ],
+      "access": "provider-defined",
+      "enabled": true
+    },
+    {
+      "id": "manybooks",
+      "name": "ManyBooks",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://manybooks.net/opds",
+      "contentTypes": [
+        "ebook"
+      ],
+      "access": "provider-defined",
+      "enabled": true
+    },
+    {
+      "id": "unglue-it",
+      "name": "Unglue.it",
+      "type": "opds",
+      "formatVersion": "1.2",
+      "catalogURL": "https://unglue.it/api/opds/",
+      "contentTypes": [
+        "ebook"
+      ],
+      "access": "open-license",
+      "enabled": true
+    },
+    {
+      "id": "open-library",
+      "name": "Open Library",
+      "type": "search-api",
+      "apiVersion": "Open Library Search API",
+      "searchURLTemplate": "https://openlibrary.org/search.json?q={query}",
+      "contentTypes": [
+        "ebook-metadata",
+        "borrowable-editions"
+      ],
+      "access": "metadata-and-borrowing; download availability varies",
+      "enabled": true
+    },
+    {
+      "id": "internet-archive",
+      "name": "Internet Archive",
+      "type": "search-api",
+      "apiVersion": "Advanced Search API",
+      "searchURLTemplate": "https://archive.org/advancedsearch.php?q={query}&fl[]=identifier,title,creator,year,mediatype&output=json",
+      "itemMetadataURLTemplate": "https://archive.org/metadata/{identifier}",
+      "contentTypes": [
+        "books",
+        "comics",
+        "periodicals",
+        "scanned-publications"
+      ],
+      "access": "item-level rights and download availability vary",
+      "enabled": true
+    }
+  ]
+}
