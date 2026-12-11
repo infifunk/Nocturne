@@ -174,22 +174,21 @@ struct EPUBChapterWebView: UIViewRepresentable {
 
         private func apply(to webView: WKWebView) {
             let background: String
-            let foreground: String
+            let baseForeground: String
             switch pageColor {
-            case "parchment": background = "#e9ddc2"; foreground = "#30261d"
-            case "night": background = "#08090d"; foreground = "#dedbd4"
-            default: background = "#17130f"; foreground = "#ded6c5"
+            case "parchment": background = "#e9ddc2"; baseForeground = "#30261d"
+            case "night": background = "#08090d"; baseForeground = "#dedbd4"
+            default: background = "#17130f"; baseForeground = "#ded6c5"
             }
-            let foreground = textColor == "default" ? foreground : ({
-                switch textColor {
-                case "cream": return "#e8dbc0"
-                case "white": return "#ffffff"
-                case "black": return "#15110d"
-                case "sepia": return "#6e4a2e"
-                case "gold": return "#c7a663"
-                default: return foreground
-                }
-            }())
+            let resolvedForeground: String
+            switch textColor {
+            case "cream": resolvedForeground = "#e8dbc0"
+            case "white": resolvedForeground = "#ffffff"
+            case "black": resolvedForeground = "#15110d"
+            case "sepia": resolvedForeground = "#6e4a2e"
+            case "gold": resolvedForeground = "#c7a663"
+            default: resolvedForeground = baseForeground
+            }
             let family = typeface == "rounded" ? "system-ui, sans-serif" : (typeface == "standard" ? "Arial, sans-serif" : "Georgia, serif")
             let pagination = pageMode == "paged"
                 ? "body { column-width: calc(100vw - 48px); column-gap: 24px; height: calc(100vh - 48px); overflow-x: auto; overflow-y: hidden; }"
@@ -198,7 +197,7 @@ struct EPUBChapterWebView: UIViewRepresentable {
             (function() {
               let style = document.getElementById('nocturne-reader-style');
               if (!style) { style = document.createElement('style'); style.id = 'nocturne-reader-style'; document.head.appendChild(style); }
-              style.textContent = 'html,body { background: \(background) !important; color: \(foreground) !important; } body { font-family: \(family) !important; font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }' + '\(pagination)';
+              style.textContent = 'html,body { background: \(background) !important; color: \(resolvedForeground) !important; } body { font-family: \(family) !important; font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }' + '\(pagination)';
             })();
             """
             webView.evaluateJavaScript(css, completionHandler: nil)
