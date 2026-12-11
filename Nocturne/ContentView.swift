@@ -395,6 +395,7 @@ struct ReaderScreen: View {
     @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
     @AppStorage("nocturne.reader.typeface") private var readerTypeface = "serif"
     @AppStorage("nocturne.reader.theme") private var readerTheme = "dark"
+    @AppStorage("nocturne.reader.textColor") private var readerTextColor = "default"
     @AppStorage("nocturne.reader.pageMode") private var readerPageMode = "scroll"
     @State private var currentTextPage = 0
     @State private var loadError: String?
@@ -412,7 +413,16 @@ struct ReaderScreen: View {
         default: return NocturnePalette.background
         }
     }
-    private var pageForeground: Color { readerTheme == "parchment" ? Color(red: 0.20, green: 0.16, blue: 0.12) : Color(red: 0.88, green: 0.85, blue: 0.79) }
+    private var pageForeground: Color {
+        switch readerTextColor {
+        case "cream": return Color(red: 0.91, green: 0.86, blue: 0.75)
+        case "white": return .white
+        case "black": return Color(red: 0.08, green: 0.07, blue: 0.06)
+        case "sepia": return Color(red: 0.43, green: 0.29, blue: 0.18)
+        case "gold": return Color(red: 0.78, green: 0.65, blue: 0.39)
+        default: return readerTheme == "parchment" ? Color(red: 0.20, green: 0.16, blue: 0.12) : Color(red: 0.88, green: 0.85, blue: 0.79)
+        }
+    }
     private var textDesign: Font.Design { readerTypeface == "rounded" ? .rounded : (readerTypeface == "standard" ? .default : .serif) }
     var body: some View {
         NavigationStack {
@@ -471,7 +481,8 @@ struct ReaderScreen: View {
                     ToolbarItem(placement: .topBarTrailing) { Menu {
                         Section("Text size") { Slider(value: $fontSize, in: 14...30, step: 1); Text("\(Int(fontSize)) pt") }
                         Section("Typeface") { Picker("Typeface", selection: $readerTypeface) { Text("Serif").tag("serif"); Text("Standard").tag("standard"); Text("Rounded").tag("rounded") } }
-                        Section("Page color") { Picker("Page color", selection: $readerTheme) { Text("Warm dark").tag("dark"); Text("Parchment").tag("parchment"); Text("Midnight").tag("night") } }
+                        Section("Background color") { Picker("Background color", selection: $readerTheme) { Text("Warm dark").tag("dark"); Text("Parchment").tag("parchment"); Text("Midnight").tag("night") } }
+                        Section("Text color") { Picker("Text color", selection: $readerTextColor) { Text("Default").tag("default"); Text("Cream").tag("cream"); Text("White").tag("white"); Text("Black").tag("black"); Text("Sepia").tag("sepia"); Text("Gold").tag("gold") } }
                         Section("Page navigation") { Picker("Page navigation", selection: $readerPageMode) { Text("Continuous scroll").tag("scroll"); Text("Page by page").tag("paged") }.pickerStyle(.inline) }
                     } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) } }
                 }
@@ -571,6 +582,7 @@ struct SettingsView: View {
     @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
     @AppStorage("nocturne.reader.typeface") private var typeface = "serif"
     @AppStorage("nocturne.reader.theme") private var readerTheme = "dark"
+    @AppStorage("nocturne.reader.textColor") private var readerTextColor = "default"
     @AppStorage("nocturne.reader.pageMode") private var pageMode = "scroll"
     @AppStorage("nocturne.privateReadingDefault") private var privateReadingDefault = false
     @State private var confirmDelete = false
@@ -616,9 +628,10 @@ struct SettingsView: View {
                             Slider(value: $fontSize, in: 14...32, step: 1).tint(NocturnePalette.brass)
                         }
                         settingsPicker("Typeface", selection: $typeface, options: [("serif","Serif"),("standard","Standard"),("rounded","Rounded")])
-                        settingsPicker("Reader page color", selection: $readerTheme, options: [("dark","Warm dark"),("parchment","Parchment"),("night","Midnight")])
+                        settingsPicker("Reader background", selection: $readerTheme, options: [("dark","Warm dark"),("parchment","Parchment"),("night","Midnight")])
+                        settingsPicker("Reader text color", selection: $readerTextColor, options: [("default","Default"),("cream","Cream"),("white","White"),("black","Black"),("sepia","Sepia"),("gold","Gold")])
                         settingsPicker("Page navigation", selection: $pageMode, options: [("scroll","Continuous scroll"),("paged","Page by page")])
-                        Text("Font size, typeface, and page color apply to TXT and EPUB. PDF uses native PDF rendering with the selected navigation mode. CBZ uses image-page navigation. CBR/RAR is not yet supported by the built-in comic reader.")
+                        Text("Font size, typeface, text color, and background apply to TXT and EPUB. PDF keeps its document text styling but uses your selected viewer background and navigation mode. Comics use image-page navigation.")
                             .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
                     }
 
