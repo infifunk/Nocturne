@@ -35,13 +35,40 @@ struct Book: Identifiable, Hashable {
 }
 
 enum NocturnePalette {
-    static let background = Color(red: 0.075, green: 0.067, blue: 0.061)
-    static let panel = Color(red: 0.12, green: 0.105, blue: 0.09)
-    static let raised = Color(red: 0.16, green: 0.135, blue: 0.11)
-    static let parchment = Color(red: 0.87, green: 0.81, blue: 0.69)
-    static let muted = Color(red: 0.59, green: 0.54, blue: 0.46)
-    static let brass = Color(red: 0.72, green: 0.57, blue: 0.32)
-    static let burgundy = Color(red: 0.37, green: 0.13, blue: 0.16)
+    private static var activeTheme: String {
+        let saved = UserDefaults.standard.string(forKey: "nocturne.theme") ?? "automatic"
+        guard saved == "automatic" else { return saved }
+        let month = Calendar.current.component(.month, from: Date())
+        switch month {
+        case 12, 1, 2: return "winter"
+        case 3, 4, 5: return "spring"
+        case 6, 7, 8: return "summer"
+        default: return "autumn"
+        }
+    }
+    static var background: Color {
+        switch activeTheme {
+        case "christmas": return Color(red: 0.055, green: 0.075, blue: 0.065)
+        case "spring": return Color(red: 0.105, green: 0.085, blue: 0.085)
+        case "summer": return Color(red: 0.085, green: 0.085, blue: 0.075)
+        default: return Color(red: 0.075, green: 0.067, blue: 0.061)
+        }
+    }
+    static var panel: Color {
+        activeTheme == "christmas" ? Color(red: 0.10, green: 0.14, blue: 0.11) : Color(red: 0.12, green: 0.105, blue: 0.09)
+    }
+    static var raised: Color { Color(red: 0.16, green: 0.135, blue: 0.11) }
+    static var parchment: Color { Color(red: 0.87, green: 0.81, blue: 0.69) }
+    static var muted: Color { Color(red: 0.59, green: 0.54, blue: 0.46) }
+    static var brass: Color {
+        switch activeTheme {
+        case "christmas": return Color(red: 0.78, green: 0.68, blue: 0.39)
+        case "spring": return Color(red: 0.72, green: 0.56, blue: 0.48)
+        case "summer": return Color(red: 0.78, green: 0.63, blue: 0.36)
+        default: return Color(red: 0.72, green: 0.57, blue: 0.32)
+        }
+    }
+    static var burgundy: Color { Color(red: 0.37, green: 0.13, blue: 0.16) }
 }
 
 
@@ -66,6 +93,9 @@ final class LibraryStore: ObservableObject {
         fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Nocturne/Books", isDirectory: true)
     }
     private var metadataURL: URL { root.appendingPathComponent("library.json") }
+    private var backupRoot: URL {
+        fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Nocturne/Backups", isDirectory: true)
+    }
 
     init() { load() }
 
@@ -103,6 +133,7 @@ final class LibraryStore: ObservableObject {
 
     func markOpened(_ book: LocalBook) {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        guard !books[i].isPrivate else { return }
         books[i].lastOpened = Date()
         try? save()
     }
@@ -131,12 +162,59 @@ final class LibraryStore: ObservableObject {
         try? save()
     }
 
-    var storageBytes: Int64 {
-        books.reduce(Int64(0)) { total, book in
-            let values = try? fileURL(for: book).resourceValues(forKeys: [.fileSizeKey])
-            return total + Int64(values?.fileSize ?? 0)
-        }
+    func fileSize(for book: LocalBook) -> Int64 {
+        let values = try? fileURL(for: book).resourceValues(forKeys: [.fileSizeKey])
+        return Int64(values?.fileSize ?? 0)
     }
+
+    var storageBytes: Int64 { books.reduce(Int64(0)) { $0 + fileSize(for: $1) } }
+
+    var backupFolders: [URL] {
+        let urls = (try? fm.contentsOfDirectory(at: backupRoot, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles])) ?? []
+        return urls.filter { $0.hasDirectoryPath }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    func createBackup() throws -> URL {
+        try fm.createDirectory(at: backupRoot, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let destination = backupRoot.appendingPathComponent("Nocturne-\(formatter.string(from: Date()))", isDirectory: true)
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        let filesFolder = destination.appendingPathComponent("Books", isDirectory: true)
+        try fm.createDirectory(at: filesFolder, withIntermediateDirectories: true)
+        for book in books {
+            let source = fileURL(for: book)
+            if fm.fileExists(atPath: source.path) { try fm.copyItem(at: source, to: filesFolder.appendingPathComponent(book.fileName)) }
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(books).write(to: destination.appendingPathComponent("library.json"), options: .atomic)
+        return destination
+    }
+
+    func restoreBackup(at folder: URL) throws {
+        let manifest = folder.appendingPathComponent("library.json")
+        let filesFolder = folder.appendingPathComponent("Books", isDirectory: true)
+        let data = try Data(contentsOf: manifest)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let restored = try decoder.decode([LocalBook].self, from: data)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        for old in books { try? fm.removeItem(at: fileURL(for: old)) }
+        for item in restored {
+            let source = filesFolder.appendingPathComponent(item.fileName)
+            guard fm.fileExists(atPath: source.path) else {
+                throw NSError(domain: "NocturneBackup", code: 2, userInfo: [NSLocalizedDescriptionKey: "Backup is missing the book file: \(item.title)"])
+            }
+            let destination = root.appendingPathComponent(item.fileName)
+            if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+            try fm.copyItem(at: source, to: destination)
+        }
+        books = restored
+        try save()
+    }
+
+    func deleteBackup(at folder: URL) throws { try fm.removeItem(at: folder) }
 
     private func save() throws {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
