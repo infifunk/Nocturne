@@ -1,22 +1,45 @@
 # Nocturne
 
-A native SwiftUI reading app with a Dark Academia visual identity.
+Nocturne is a native SwiftUI reading app for iPhone and iPad, designed around a Dark Academia library aesthetic. It targets iOS 17 and keeps imported books on-device for offline reading.
 
-## Current development milestone
+## Current app capabilities
 
-- SwiftUI iOS app scaffold
-- Five-tab navigation: Library, Discover, Import, Search, Settings
-- Dark Academia palette and bookshelf landing screen
-- Remote source registry at `catalog/sources.json`
-- Initial OPDS Atom feed parsing and catalog discovery
-- File picker foundation for EPUB, PDF, TXT, and archive imports
+- Five-tab navigation: Library, Discover, Import, Search, Settings.
+- Persistent local library with EPUB, PDF, TXT, CBZ, CBR, and ZIP file import.
+- EPUB reader with chapter navigation, table of contents, font size, typeface, page color, and scroll/page-column modes.
+- PDF reader with continuous or single-page navigation and saved page progress.
+- TXT reader with saved font size, typeface, page color, scroll/page mode, and reading progress.
+- CBZ and CBR comic readers with image ordering, swipe navigation, pinch zoom, and saved page progress.
+- Continue Reading and library search.
+- Private books hidden from the normal library and excluded from reading history/progress.
+- Seasonal palettes with automatic calendar selection and manual theme override.
+- Light, dark, and system appearance choices.
+- Storage view with per-book sizes, individual removal, and Remove All Downloads.
+- Local backups containing library metadata and actual book files, with ZIP export/share and ZIP restore.
+- Catalog discovery based on the source registry in `catalog/sources.json`.
+
+## Format notes
+
+- EPUB uses ZIPFoundation to unpack the publication and render its spine documents in WKWebView.
+- CBZ uses ZIPFoundation to extract image pages.
+- CBR uses Unrar.swift / UnRAR for read-only RAR extraction. Encrypted CBR files and multi-volume RAR sets are not supported yet.
+- ZIP is retained as an import/preview format; it is not automatically treated as an EPUB or comic.
+- Reader typography is meaningful for reflowable TXT and EPUB. PDF keeps its document typography, and comic pages remain images.
+
+## Backup notes
+
+Backups include the metadata manifest and copies of each book file. They can be exported as a ZIP using the iOS share sheet and restored from a selected backup ZIP. A backup stored only inside the app container is lost if the app is deleted; export it to Files or another destination to keep an off-device copy.
 
 ## Build
 
-Open `Nocturne.xcodeproj` in Xcode 15 or newer and build the Nocturne scheme for an iOS 17+ simulator or device.
+Open `Nocturne.xcodeproj` in Xcode and build the Nocturne scheme for an iOS 17+ device or simulator.
 
-The GitHub Actions workflow builds the simulator target on macOS.
+GitHub Actions is intentionally **manual-trigger only**. From the Actions tab, run **Nocturne iOS IPA** to build an unsigned device IPA and upload it as the `Nocturne-unsigned-IPA` artifact. The IPA must be signed with a sideloading tool or a developer certificate before installation.
 
-## Important limitations in this first scaffold
+## Known next-stage work
 
-The reader, persistent local library, downloads, bookmarks, private-reading storage, backups, and format-specific comic/archive readers are not implemented yet. Provider search currently supports the initial OPDS search URL convention and will need per-provider search-template parsing for broader compatibility. API-only providers such as Internet Archive need their own adapter or a configured generic JSON adapter.
+- Catalog downloads and per-provider search behavior need end-to-end verification against each live provider.
+- EPUB table-of-contents labels currently fall back to chapter filenames for some publications.
+- CBR password entry and multi-volume archives remain unsupported.
+- Backups are manual; automatic scheduled backup is not included.
+- Device testing is still required for EPUB, CBZ, CBR, PDF, TXT, and backup restore.
