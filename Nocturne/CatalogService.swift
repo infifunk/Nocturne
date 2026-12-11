@@ -176,7 +176,10 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
         let encoded = term.addingPercentEncoding(withAllowedCharacters: allowed) ?? term
         if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let links = root["links"] as? [[String: Any]],
-           let search = links.first(where: { (($0["rel"] as? String) == "search") }),
+           let search = links.first(where: {
+               let rels = ($0["rel"] as? [String]) ?? [($0["rel"] as? String ?? "")]
+               return rels.contains("search")
+           }),
            let template = search["href"] as? String {
             let expanded = template.replacingOccurrences(of: "{searchTerms}", with: encoded)
                 .replacingOccurrences(of: "{query}", with: encoded)
