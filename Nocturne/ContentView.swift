@@ -251,10 +251,12 @@ struct ReaderScreen: View {
             Group {
                 if book.fileExtension == "epub" {
                     EPUBReaderScreen(book: book)
-                } else if book.fileExtension == "cbz" {
+                } else if ["cbz", "cbr"].contains(book.fileExtension) {
                     CBZReaderScreen(book: book)
                 } else if book.fileExtension == "pdf" {
-                    PDFReaderView(url: library.fileURL(for: book), pageMode: readerPageMode, pageColor: readerTheme)
+                    PDFReaderView(url: library.fileURL(for: book), pageMode: readerPageMode, pageColor: readerTheme, initialProgress: book.progress) { progress in
+                        library.setProgress(progress, for: book)
+                    }
                 } else if book.fileExtension == "txt" {
                     if readerPageMode == "paged" {
                         TabView(selection: $currentTextPage) {
@@ -293,8 +295,15 @@ struct ReaderScreen: View {
         .task {
             library.markOpened(book)
             if book.fileExtension == "txt" {
-                do { text = try String(contentsOf: library.fileURL(for: book), encoding: .utf8) }
-                catch { loadError = error.localizedDescription }
+                do {
+                    text = try String(contentsOf: library.fileURL(for: book), encoding: .utf8)
+                    currentTextPage = min(Int(book.progress * Double(max(textPages.count - 1, 0))), max(textPages.count - 1, 0))
+                } catch { loadError = error.localizedDescription }
+            }
+        }
+        .onChange(of: currentTextPage) { _, value in
+            if readerPageMode == "paged", textPages.count > 1 {
+                library.setProgress(Double(value) / Double(textPages.count - 1), for: book)
             }
         }
     }
@@ -304,6 +313,11 @@ struct PDFReaderView: UIViewRepresentable {
     let url: URL
     let pageMode: String
     let pageColor: String
+    let initialProgress: Double
+    let onProgress: (Double) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onProgress: onProgress) }
+
     private var backgroundColor: UIColor {
         switch pageColor {
         case "parchment": return UIColor(red: 0.91, green: 0.86, blue: 0.75, alpha: 1)
@@ -315,7 +329,12 @@ struct PDFReaderView: UIViewRepresentable {
         let view = PDFView()
         view.autoScales = true
         view.document = PDFDocument(url: url)
+        context.coordinator.attach(to: view)
         apply(to: view)
+        if let document = view.document, document.pageCount > 1 {
+            let index = min(Int(initialProgress * Double(document.pageCount - 1)), document.pageCount - 1)
+            view.go(to: document.page(at: index) ?? document.page(at: 0)!)
+        }
         return view
     }
     func updateUIView(_ uiView: PDFView, context: Context) { apply(to: uiView) }
@@ -324,6 +343,21 @@ struct PDFReaderView: UIViewRepresentable {
         view.displayDirection = pageMode == "paged" ? .horizontal : .vertical
         view.backgroundColor = backgroundColor
         view.pageShadowsEnabled = true
+    }
+
+    final class Coordinator: NSObject {
+        let onProgress: (Double) -> Void
+        private var observer: NSObjectProtocol?
+        init(onProgress: @escaping (Double) -> Void) { self.onProgress = onProgress }
+        func attach(to view: PDFView) {
+            observer = NotificationCenter.default.addObserver(forName: .PDFViewPageChanged, object: view, queue: .main) { [weak view, weak self] _ in
+                guard let view, let self, let document = view.document, document.pageCount > 1,
+                      let page = view.currentPage else { return }
+                let index = document.index(for: page)
+                self.onProgress(Double(max(index, 0)) / Double(document.pageCount - 1))
+            }
+        }
+        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
     }
 }
 
