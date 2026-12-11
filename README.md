@@ -22,6 +22,7 @@ Nocturne is a native SwiftUI reading app for iPhone and iPad, designed around a 
 - OPDS 1 Atom and OPDS 2 JSON publication parsing.
 - Provider search-template discovery for OPDS feeds, with a Project Gutenberg search endpoint fallback.
 - Direct acquisition downloads from supported OPDS entries into the offline library.
+- Discovery filters common manga, manhwa, manhua, webtoon, light-novel, and anime terms to keep the catalog focused on books and Western comics.
 
 ## Format notes
 
