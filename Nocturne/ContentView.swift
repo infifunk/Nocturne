@@ -6,22 +6,73 @@ import QuickLook
 struct RootView: View {
     @EnvironmentObject private var catalog: CatalogViewModel
     @State private var selectedTab = AppTab.library
+    @AppStorage("nocturne.hasSeenWelcome") private var hasSeenWelcome = false
     @AppStorage("nocturne.theme") private var appTheme = "automatic"
     @AppStorage("nocturne.appearance") private var appAppearance = "dark"
     var body: some View {
-        TabView(selection: $selectedTab) {
-            LibraryView().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
-            DiscoverView().tabItem { Label("Discover", systemImage: "sparkle.magnifyingglass") }.tag(AppTab.discover)
-            ImportView().tabItem { Label("Import", systemImage: "square.and.arrow.down") }.tag(AppTab.importBook)
-            SearchView().tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
-            SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(AppTab.settings)
+        ZStack {
+            TabView(selection: $selectedTab) {
+                LibraryView().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
+                DiscoverView().tabItem { Label("Discover", systemImage: "sparkle.magnifyingglass") }.tag(AppTab.discover)
+                ImportView().tabItem { Label("Import", systemImage: "square.and.arrow.down") }.tag(AppTab.importBook)
+                SearchView().tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
+                SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(AppTab.settings)
+            }
+            .tint(NocturnePalette.brass)
+            .id(appTheme + appAppearance)
+            if !hasSeenWelcome {
+                WelcomeScreen {
+                    withAnimation(.easeInOut(duration: 0.45)) { hasSeenWelcome = true }
+                }
+                .transition(.opacity)
+                .zIndex(2)
+            }
         }
-        .tint(NocturnePalette.brass)
-        .id(appTheme + appAppearance)
         .task { await catalog.loadRegistryAndDiscover() }
     }
 }
 enum AppTab: Hashable { case library, discover, importBook, search, settings }
+
+struct WelcomeScreen: View {
+    let onContinue: () -> Void
+    @State private var appeared = false
+
+    var body: some View {
+        ZStack {
+            NocturnePalette.background.ignoresSafeArea()
+            VStack(spacing: 22) {
+                Spacer()
+                ZStack {
+                    Circle().stroke(NocturnePalette.brass.opacity(0.28), lineWidth: 1).frame(width: 156, height: 156)
+                    Circle().stroke(NocturnePalette.brass.opacity(0.12), lineWidth: 1).frame(width: 184, height: 184)
+                    Image(systemName: "book.closed.fill")
+                        .font(.system(size: 58, weight: .light))
+                        .foregroundStyle(NocturnePalette.brass)
+                        .scaleEffect(appeared ? 1 : 0.72)
+                }
+                VStack(spacing: 9) {
+                    Text("WELCOME TO").font(.system(size: 10, weight: .semibold)).tracking(3.5).foregroundStyle(NocturnePalette.brass)
+                    Text("Nocturne").font(.system(size: 46, weight: .regular, design: .serif)).foregroundStyle(NocturnePalette.parchment)
+                    Text("A quieter place for the stories you love.")
+                        .font(.system(size: 13, design: .serif)).italic().foregroundStyle(NocturnePalette.muted)
+                        .multilineTextAlignment(.center)
+                }.opacity(appeared ? 1 : 0).offset(y: appeared ? 0 : 12)
+                Spacer()
+                Button(action: onContinue) {
+                    Text("Enter the Library").font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity).padding(16)
+                        .background(NocturnePalette.brass, in: Capsule())
+                        .foregroundStyle(NocturnePalette.background)
+                }
+                .padding(.horizontal, 32).padding(.bottom, 28)
+            }
+            .padding(.top, 40)
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9).delay(0.15)) { appeared = true }
+        }
+    }
+}
 
 struct ScreenHeader: View {
     let eyebrow: String
