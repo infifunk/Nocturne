@@ -36,6 +36,123 @@ struct Book: Identifiable, Hashable {
 }
 
 enum NocturnePalette {
+    private static var appearance: String { UserDefaults.standard.string(forKey: "nocturne.appearance") ?? "dark" }
+    private static var isLight: Bool { appearance == "light" }
+    private static var activeTheme: String {
+        let saved = UserDefaults.standard.string(forKey: "nocturne.theme") ?? "automatic"
+        guard saved == "automatic" else { return saved }
+        let month = Calendar.current.component(.month, from: Date())
+        switch month {
+        case 12, 1, 2: return "winter"
+        case 3, 4, 5: return "spring"
+        case 6, 7, 8: return "summer"
+        default: return "autumn"
+        }
+    }
+    static var background: Color {
+        if isLight { return Color(red: 0.94, green: 0.91, blue: 0.85) }
+        switch activeTheme {
+        case "winter": return Color(red: 0.055, green: 0.075, blue: 0.105)
+        case "spring": return Color(red: 0.095, green: 0.075, blue: 0.075)
+        case "summer": return Color(red: 0.055, green: 0.085, blue: 0.075)
+        case "autumn": return Color(red: 0.105, green: 0.065, blue: 0.045)
+        case "christmas": return Color(red: 0.035, green: 0.075, blue: 0.055)
+        default: return Color(red: 0.075, green: 0.067, blue: 0.061)
+        }
+    }
+    static var panel: Color {
+        if isLight { return Color(red: 0.99, green: 0.97, blue: 0.92) }
+        switch activeTheme {
+        case "winter": return Color(red: 0.09, green: 0.12, blue: 0.16)
+        case "spring": return Color(red: 0.15, green: 0.105, blue: 0.11)
+        case "summer": return Color(red: 0.085, green: 0.13, blue: 0.11)
+        case "autumn": return Color(red: 0.16, green: 0.095, blue: 0.065)
+        case "christmas": return Color(red: 0.085, green: 0.13, blue: 0.095)
+        default: return Color(red: 0.12, green: 0.105, blue: 0.09)
+        }
+    }
+    static var raised: Color {
+        if isLight { return Color(red: 0.88, green: 0.83, blue: 0.74) }
+        switch activeTheme {
+        case "winter": return Color(red: 0.14, green: 0.18, blue: 0.23)
+        case "spring": return Color(red: 0.20, green: 0.14, blue: 0.14)
+        case "summer": return Color(red: 0.13, green: 0.19, blue: 0.15)
+        case "autumn": return Color(red: 0.22, green: 0.13, blue: 0.085)
+        case "christmas": return Color(red: 0.13, green: 0.19, blue: 0.14)
+        default: return Color(red: 0.16, green: 0.135, blue: 0.11)
+        }
+    }
+    static var parchment: Color { isLight ? Color(red: 0.20, green: 0.16, blue: 0.12) : Color(red: 0.87, green: 0.81, blue: 0.69) }
+    static var muted: Color {
+        if isLight { return Color(red: 0.40, green: 0.35, blue: 0.29) }
+        switch activeTheme {
+        case "winter": return Color(red: 0.58, green: 0.65, blue: 0.72)
+        case "spring": return Color(red: 0.68, green: 0.54, blue: 0.52)
+        case "summer": return Color(red: 0.53, green: 0.66, blue: 0.57)
+        case "autumn": return Color(red: 0.70, green: 0.53, blue: 0.38)
+        case "christmas": return Color(red: 0.57, green: 0.68, blue: 0.57)
+        default: return Color(red: 0.59, green: 0.54, blue: 0.46)
+        }
+    }
+    static var brass: Color {
+        if isLight { return Color(red: 0.43, green: 0.30, blue: 0.13) }
+        switch activeTheme {
+        case "winter": return Color(red: 0.65, green: 0.76, blue: 0.86)
+        case "spring": return Color(red: 0.79, green: 0.59, blue: 0.56)
+        case "summer": return Color(red: 0.78, green: 0.72, blue: 0.42)
+        case "autumn": return Color(red: 0.82, green: 0.49, blue: 0.25)
+        case "christmas": return Color(red: 0.84, green: 0.70, blue: 0.38)
+        default: return Color(red: 0.72, green: 0.57, blue: 0.32)
+        }
+    }
+    static var burgundy: Color {
+        switch activeTheme {
+        case "winter": return Color(red: 0.22, green: 0.29, blue: 0.40)
+        case "spring": return Color(red: 0.48, green: 0.23, blue: 0.27)
+        case "summer": return Color(red: 0.18, green: 0.35, blue: 0.27)
+        case "autumn": return Color(red: 0.48, green: 0.20, blue: 0.10)
+        case "christmas": return Color(red: 0.42, green: 0.10, blue: 0.14)
+        default: return Color(red: 0.37, green: 0.13, blue: 0.16)
+        }
+    }
+}mport SwiftUI
+import Foundation
+import ZIPFoundation
+
+struct CatalogRegistry: Decodable {
+    let catalogName: String?
+    let sources: [CatalogSource]
+}
+
+struct CatalogSource: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let type: String
+    let catalogURL: URL?
+    let enabled: Bool?
+    let formatVersion: String?
+    let apiBaseURL: URL?
+    let searchEndpoint: String?
+    let responseFormat: String?
+    let contentTypes: [String]?
+
+    var isEnabled: Bool { enabled ?? true }
+}
+
+struct Book: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let authors: [String]
+    let summary: String
+    let coverURL: URL?
+    let detailURL: URL?
+    let downloadURL: URL?
+    let sourceName: String
+
+    var authorLine: String { authors.isEmpty ? "Unknown author" : authors.joined(separator: ", ") }
+}
+
+enum NocturnePalette {
     private static var isLight: Bool { UserDefaults.standard.string(forKey: "nocturne.appearance") == "light" }
     private static var activeTheme: String {
         let saved = UserDefaults.standard.string(forKey: "nocturne.theme") ?? "automatic"
