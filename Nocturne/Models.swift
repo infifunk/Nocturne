@@ -204,6 +204,7 @@ struct LocalBook: Identifiable, Codable, Hashable {
     var lastOpened: Date?
     var progress: Double
     var isPrivate: Bool
+    var isFavorite: Bool?
 
     var displayFormat: String { fileExtension.uppercased() }
 }
@@ -300,6 +301,12 @@ final class LibraryStore: ObservableObject {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
         books[i].isPrivate.toggle()
         if books[i].isPrivate { books[i].lastOpened = nil; books[i].progress = 0 }
+        try? save()
+    }
+
+    func toggleFavorite(_ book: LocalBook) {
+        guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        books[i].isFavorite = !(books[i].isFavorite ?? false)
         try? save()
     }
 
