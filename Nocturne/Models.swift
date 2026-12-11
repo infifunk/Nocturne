@@ -30,6 +30,7 @@ struct Book: Identifiable, Hashable {
     let coverURL: URL?
     let detailURL: URL?
     let downloadURL: URL?
+    let downloadFormat: String?
     let sourceName: String
 
     var authorLine: String { authors.isEmpty ? "Unknown author" : authors.joined(separator: ", ") }
