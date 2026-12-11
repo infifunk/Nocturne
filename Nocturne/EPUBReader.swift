@@ -225,7 +225,7 @@ struct EPUBReaderScreen: View {
                 if let publication, publication.chapters.indices.contains(chapterIndex) {
                     EPUBChapterWebView(chapterURL: publication.chapters[chapterIndex].fileURL,
                                        readAccessURL: publication.extractionDirectory,
-                                       fontSize: fontSize, pageColor: pageColor, typeface: typeface)
+                                       fontSize: fontSize, pageColor: pageColor, textColor: textColor, typeface: typeface, pageMode: pageMode)
                         .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)-\(textColor)-\(pageMode)-\(typeface)")
                 } else if let errorMessage {
                     ContentUnavailableView("Couldn't open EPUB", systemImage: "book.closed", description: Text(errorMessage))
