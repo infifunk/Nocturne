@@ -124,7 +124,7 @@ final class LibraryStore: ObservableObject {
         let destinationName = id.uuidString + "." + ext
         let destination = root.appendingPathComponent(destinationName)
         try fm.copyItem(at: source, to: destination)
-        let item = LocalBook(id: id, title: safeName.isEmpty ? "Untitled" : safeName, fileName: destinationName, fileExtension: ext, dateAdded: Date(), lastOpened: nil, progress: 0, isPrivate: false)
+        let item = LocalBook(id: id, title: safeName.isEmpty ? "Untitled" : safeName, fileName: destinationName, fileExtension: ext, dateAdded: Date(), lastOpened: nil, progress: 0, isPrivate: UserDefaults.standard.bool(forKey: "nocturne.privateReadingDefault"))
         books.insert(item, at: 0)
         try save()
     }
@@ -147,6 +147,7 @@ final class LibraryStore: ObservableObject {
     func togglePrivate(_ book: LocalBook) {
         guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
         books[i].isPrivate.toggle()
+        if books[i].isPrivate { books[i].lastOpened = nil; books[i].progress = 0 }
         try? save()
     }
 
@@ -199,13 +200,16 @@ final class LibraryStore: ObservableObject {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let restored = try decoder.decode([LocalBook].self, from: data)
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        for old in books { try? fm.removeItem(at: fileURL(for: old)) }
         for item in restored {
             let source = filesFolder.appendingPathComponent(item.fileName)
             guard fm.fileExists(atPath: source.path) else {
                 throw NSError(domain: "NocturneBackup", code: 2, userInfo: [NSLocalizedDescriptionKey: "Backup is missing the book file: \(item.title)"])
             }
+        }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        for old in books { try? fm.removeItem(at: fileURL(for: old)) }
+        for item in restored {
+            let source = filesFolder.appendingPathComponent(item.fileName)
             let destination = root.appendingPathComponent(item.fileName)
             if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
             try fm.copyItem(at: source, to: destination)
