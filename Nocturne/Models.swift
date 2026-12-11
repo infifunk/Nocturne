@@ -191,7 +191,7 @@ final class LibraryStore: ObservableObject {
             for book in books {
                 let source = fileURL(for: book)
                 guard fm.fileExists(atPath: source.path) else {
-                    throw NSError(domain: "NocturneBackup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot back up missing book file: \\(book.title)"])
+                    throw NSError(domain: "NocturneBackup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot back up missing book file: \(book.title)"])
                 }
                 try fm.copyItem(at: source, to: filesFolder.appendingPathComponent(book.fileName))
             }
