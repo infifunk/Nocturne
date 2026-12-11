@@ -16,7 +16,10 @@ Nocturne is a native SwiftUI reading app for iPhone and iPad, designed around a 
 - Light, dark, and system appearance choices.
 - Storage view with per-book sizes, individual removal, and Remove All Downloads.
 - Local backups containing library metadata and actual book files, with ZIP export/share and ZIP restore.
-- Catalog discovery based on the source registry in `catalog/sources.json`.
+- Catalog discovery based on the root `sources.json` registry.
+- OPDS 1 Atom and OPDS 2 JSON publication parsing.
+- Provider search-template discovery for OPDS feeds, with a Project Gutenberg search endpoint fallback.
+- Direct acquisition downloads from supported OPDS entries into the offline library.
 
 ## Format notes
 
@@ -38,7 +41,7 @@ GitHub Actions is intentionally **manual-trigger only**. From the Actions tab, r
 
 ## Known next-stage work
 
-- Catalog downloads and per-provider search behavior need end-to-end verification against each live provider.
+- Catalog downloads and provider search behavior are implemented for supported OPDS acquisition/search links, but still need end-to-end verification against each live provider. Some catalogs expose navigation feeds, controlled lending, or unsupported search behavior rather than direct downloads.
 - EPUB table-of-contents labels currently fall back to chapter filenames for some publications.
 - CBR password entry and multi-volume archives remain unsupported.
 - Backups are manual; automatic scheduled backup is not included.
