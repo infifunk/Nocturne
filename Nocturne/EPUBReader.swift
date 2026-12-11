@@ -149,7 +149,7 @@ struct EPUBChapterWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface, pageMode: pageMode)
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, textColor: textColor, typeface: typeface, pageMode: pageMode)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
