@@ -46,6 +46,9 @@ struct LibraryView: View {
         return allowed.filter { $0.title.localizedCaseInsensitiveContains(term) || $0.fileExtension.localizedCaseInsensitiveContains(term) }
     }
     var continueBooks: [LocalBook] { visibleBooks.filter { $0.lastOpened != nil }.sorted { ($0.lastOpened ?? .distantPast) > ($1.lastOpened ?? .distantPast) }.prefix(8).map { $0 } }
+    var favoriteBooks: [LocalBook] { visibleBooks.filter { $0.isFavorite == true } }
+    var recentlyAddedBooks: [LocalBook] { visibleBooks.sorted { $0.dateAdded > $1.dateAdded }.prefix(6).map { $0 } }
+    var progressBooks: [LocalBook] { visibleBooks.filter { $0.progress > 0 }.sorted { $0.progress > $1.progress } }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -65,6 +68,27 @@ struct LibraryView: View {
                         TextField("Search your library", text: $libraryQuery).textInputAutocapitalization(.never).autocorrectionDisabled().foregroundStyle(NocturnePalette.parchment)
                         if !libraryQuery.isEmpty { Button { libraryQuery = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(NocturnePalette.muted) } }
                     }.padding(12).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 11))
+                    if !favoriteBooks.isEmpty && libraryQuery.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("FAVORITES").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .bottom, spacing: 12) {
+                                    ForEach(favoriteBooks) { book in
+                                        Button { selectedBook = book } label: {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                RoundedRectangle(cornerRadius: 5)
+                                                    .fill(NocturnePalette.raised)
+                                                    .overlay(Image(systemName: "book.closed.fill").font(.system(size: 23)).foregroundStyle(NocturnePalette.brass))
+                                                    .frame(width: 86, height: 116)
+                                                    .overlay(alignment: .topTrailing) { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(NocturnePalette.brass).padding(7) }
+                                                Text(book.title).font(.system(size: 11, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(2).frame(width: 86, alignment: .leading)
+                                            }
+                                        }.buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }.padding(15).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+                    }
                     if !continueBooks.isEmpty && libraryQuery.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("CONTINUE READING").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
@@ -83,6 +107,35 @@ struct LibraryView: View {
                                 }.buttonStyle(.plain)
                             }
                         }.padding(16).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    if !recentlyAddedBooks.isEmpty && libraryQuery.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("RECENTLY ADDED").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
+                            ForEach(recentlyAddedBooks) { book in
+                                Button { selectedBook = book } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass).frame(width: 34, height: 42).background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 6))
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(book.title).font(.system(size: 13, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(1)
+                                            Text("\(book.displayFormat) · Added \(book.dateAdded.formatted(date: .abbreviated, time: .omitted))").font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+                                    }
+                                }.buttonStyle(.plain)
+                            }
+                        }.padding(15).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    if !progressBooks.isEmpty && libraryQuery.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("READING PROGRESS").font(.system(size: 10, weight: .semibold)).tracking(1.7).foregroundStyle(NocturnePalette.brass)
+                            ForEach(progressBooks) { book in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack { Text(book.title).font(.system(size: 12, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(1); Spacer(); Text("\(Int(book.progress * 100))%").font(.system(size: 10, weight: .semibold)).foregroundStyle(NocturnePalette.brass) }
+                                    ProgressView(value: book.progress).tint(NocturnePalette.brass)
+                                }
+                            }
+                        }.padding(15).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
                     }
                     if visibleBooks.isEmpty {
                         VStack(spacing: 12) {
@@ -108,6 +161,7 @@ struct LibraryView: View {
                                         if book.progress > 0 { ProgressView(value: book.progress).tint(NocturnePalette.brass) }
                                     }
                                 }.buttonStyle(.plain).contextMenu {
+                                    Button { library.toggleFavorite(book) } label: { Label(book.isFavorite == true ? "Remove from Favorites" : "Add to Favorites", systemImage: "star") }
                                     Button { library.togglePrivate(book) } label: { Label(book.isPrivate ? "Make public" : "Mark private", systemImage: "lock") }
                                     Button(role: .destructive) { library.remove(book) } label: { Label("Remove from library", systemImage: "trash") }
                                 }
