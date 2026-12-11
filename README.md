@@ -5,6 +5,8 @@ Nocturne is a native SwiftUI reading app for iPhone and iPad, designed around a 
 ## Current app capabilities
 
 - Five-tab navigation: Library, Discover, Import, Search, Settings.
+- Animated first-launch “Welcome to Nocturne” introduction.
+- Library shelves for Favorites, Continue Reading, Recently Added, and reading progress.
 - Persistent local library with EPUB, PDF, TXT, CBZ, CBR, and ZIP file import.
 - EPUB reader with chapter navigation, table of contents, font size, typeface, page color, and scroll/page-column modes.
 - PDF reader with continuous or single-page navigation and saved page progress.
