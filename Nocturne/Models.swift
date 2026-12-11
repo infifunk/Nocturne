@@ -204,7 +204,7 @@ struct LocalBook: Identifiable, Codable, Hashable {
     var lastOpened: Date?
     var progress: Double
     var isPrivate: Bool
-    var isFavorite: Bool?
+    var isFavorite: Bool? = nil
 
     var displayFormat: String { fileExtension.uppercased() }
 }
