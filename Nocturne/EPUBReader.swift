@@ -59,7 +59,7 @@ private final class EPUBXMLDelegate: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
-        if elementName.lowercased() == "title", title == nil {
+        if (qName ?? elementName).lowercased().split(separator: ":").last == "title", title == nil {
             let value = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !value.isEmpty { title = value }
         }
@@ -71,8 +71,10 @@ enum EPUBLoader {
         let archive = try Archive(url: source, accessMode: .read)
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Nocturne/EPUBCache", isDirectory: true)
-        let destination = base.appendingPathComponent(source.deletingPathExtension().lastPathComponent + "-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let destination = base.appendingPathComponent(source.deletingPathExtension().lastPathComponent, isDirectory: true)
+        if !FileManager.default.fileExists(atPath: destination.appendingPathComponent("META-INF/container.xml").path) {
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 
         for entry in archive {
             let path = entry.path.replacingOccurrences(of: "\\", with: "/")
@@ -86,6 +88,7 @@ enum EPUBLoader {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try archive.extract(entry, to: target)
             }
+        }
         }
 
         let containerURL = destination.appendingPathComponent("META-INF/container.xml")
