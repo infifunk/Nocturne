@@ -118,7 +118,15 @@ struct LibraryView: View {
                 }.padding(20)
             }.background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
         }
-        .sheet(item: $selectedBook) { book in ReaderScreen(book: book) }
+        .sheet(item: $selectedBook) { book in
+            if book.fileExtension == "epub" {
+                EPUBReaderScreen(book: book)
+            } else if ["cbz", "cbr"].contains(book.fileExtension) {
+                CBZReaderScreen(book: book)
+            } else {
+                ReaderScreen(book: book)
+            }
+        }
     }
 }
 
@@ -249,11 +257,7 @@ struct ReaderScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if book.fileExtension == "epub" {
-                    EPUBReaderScreen(book: book)
-                } else if ["cbz", "cbr"].contains(book.fileExtension) {
-                    CBZReaderScreen(book: book)
-                } else if book.fileExtension == "pdf" {
+                if book.fileExtension == "pdf" {
                     PDFReaderView(url: library.fileURL(for: book), pageMode: readerPageMode, pageColor: readerTheme, initialProgress: book.progress) { progress in
                         library.setProgress(progress, for: book)
                     }
