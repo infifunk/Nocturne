@@ -128,6 +128,7 @@ struct EPUBChapterWebView: UIViewRepresentable {
     let fontSize: Double
     let pageColor: String
     let typeface: String
+    let pageMode: String
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -138,24 +139,26 @@ struct EPUBChapterWebView: UIViewRepresentable {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.navigationDelegate = context.coordinator
-        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface)
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface, pageMode: pageMode)
         webView.loadFileURL(chapterURL, allowingReadAccessTo: readAccessURL)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface)
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface, pageMode: pageMode)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         private var fontSize: Double = 19
         private var pageColor = "dark"
         private var typeface = "serif"
+        private var pageMode = "scroll"
 
-        func update(_ webView: WKWebView, fontSize: Double, pageColor: String, typeface: String) {
+        func update(_ webView: WKWebView, fontSize: Double, pageColor: String, typeface: String, pageMode: String) {
             self.fontSize = fontSize
             self.pageColor = pageColor
             self.typeface = typeface
+            self.pageMode = pageMode
             apply(to: webView)
         }
 
@@ -172,11 +175,14 @@ struct EPUBChapterWebView: UIViewRepresentable {
             default: background = "#17130f"; foreground = "#ded6c5"
             }
             let family = typeface == "rounded" ? "system-ui, sans-serif" : (typeface == "standard" ? "Arial, sans-serif" : "Georgia, serif")
+            let pagination = pageMode == "paged"
+                ? "body { column-width: calc(100vw - 48px); column-gap: 24px; height: calc(100vh - 48px); overflow-x: auto; overflow-y: hidden; }"
+                : "body { column-width: auto; column-gap: normal; height: auto; overflow-x: hidden; overflow-y: auto; }"
             let css = """
             (function() {
               let style = document.getElementById('nocturne-reader-style');
               if (!style) { style = document.createElement('style'); style.id = 'nocturne-reader-style'; document.head.appendChild(style); }
-              style.textContent = 'html,body { background: \(background) !important; color: \(foreground) !important; } body { font-family: \(family) !important; font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }';
+              style.textContent = 'html,body { background: \(background) !important; color: \(foreground) !important; } body { font-family: \(family) !important; font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }' + '\(pagination)';
             })();
             """
             webView.evaluateJavaScript(css, completionHandler: nil)
@@ -191,6 +197,7 @@ struct EPUBReaderScreen: View {
     @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
     @AppStorage("nocturne.reader.theme") private var pageColor = "dark"
     @AppStorage("nocturne.reader.typeface") private var typeface = "serif"
+    @AppStorage("nocturne.reader.pageMode") private var pageMode = "scroll"
     @State private var publication: EPUBPublication?
     @State private var chapterIndex = 0
     @State private var errorMessage: String?
@@ -203,7 +210,7 @@ struct EPUBReaderScreen: View {
                     EPUBChapterWebView(chapterURL: publication.chapters[chapterIndex].fileURL,
                                        readAccessURL: publication.extractionDirectory,
                                        fontSize: fontSize, pageColor: pageColor, typeface: typeface)
-                        .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)")
+                        .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)-\(pageMode)-\(typeface)")
                 } else if let errorMessage {
                     ContentUnavailableView("Couldn't open EPUB", systemImage: "book.closed", description: Text(errorMessage))
                 } else {
@@ -226,6 +233,12 @@ struct EPUBReaderScreen: View {
                                 Text("Warm dark").tag("dark")
                                 Text("Parchment").tag("parchment")
                                 Text("Midnight").tag("night")
+                            }
+                        }
+                        Section("Page navigation") {
+                            Picker("Page navigation", selection: $pageMode) {
+                                Text("Continuous scroll").tag("scroll")
+                                Text("Page by page").tag("paged")
                             }
                         }
                     } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) }
