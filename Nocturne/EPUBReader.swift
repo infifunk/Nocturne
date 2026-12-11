@@ -130,6 +130,7 @@ struct EPUBChapterWebView: UIViewRepresentable {
     let readAccessURL: URL
     let fontSize: Double
     let pageColor: String
+    let textColor: String
     let typeface: String
     let pageMode: String
 
@@ -142,7 +143,7 @@ struct EPUBChapterWebView: UIViewRepresentable {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.navigationDelegate = context.coordinator
-        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface, pageMode: pageMode)
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, textColor: textColor, typeface: typeface, pageMode: pageMode)
         webView.loadFileURL(chapterURL, allowingReadAccessTo: readAccessURL)
         return webView
     }
@@ -154,12 +155,14 @@ struct EPUBChapterWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         private var fontSize: Double = 19
         private var pageColor = "dark"
+        private var textColor = "default"
         private var typeface = "serif"
         private var pageMode = "scroll"
 
-        func update(_ webView: WKWebView, fontSize: Double, pageColor: String, typeface: String, pageMode: String) {
+        func update(_ webView: WKWebView, fontSize: Double, pageColor: String, textColor: String, typeface: String, pageMode: String) {
             self.fontSize = fontSize
             self.pageColor = pageColor
+            self.textColor = textColor
             self.typeface = typeface
             self.pageMode = pageMode
             apply(to: webView)
@@ -177,6 +180,16 @@ struct EPUBChapterWebView: UIViewRepresentable {
             case "night": background = "#08090d"; foreground = "#dedbd4"
             default: background = "#17130f"; foreground = "#ded6c5"
             }
+            let foreground = textColor == "default" ? foreground : ({
+                switch textColor {
+                case "cream": return "#e8dbc0"
+                case "white": return "#ffffff"
+                case "black": return "#15110d"
+                case "sepia": return "#6e4a2e"
+                case "gold": return "#c7a663"
+                default: return foreground
+                }
+            }())
             let family = typeface == "rounded" ? "system-ui, sans-serif" : (typeface == "standard" ? "Arial, sans-serif" : "Georgia, serif")
             let pagination = pageMode == "paged"
                 ? "body { column-width: calc(100vw - 48px); column-gap: 24px; height: calc(100vh - 48px); overflow-x: auto; overflow-y: hidden; }"
@@ -199,6 +212,7 @@ struct EPUBReaderScreen: View {
     let book: LocalBook
     @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
     @AppStorage("nocturne.reader.theme") private var pageColor = "dark"
+    @AppStorage("nocturne.reader.textColor") private var textColor = "default"
     @AppStorage("nocturne.reader.typeface") private var typeface = "serif"
     @AppStorage("nocturne.reader.pageMode") private var pageMode = "scroll"
     @State private var publication: EPUBPublication?
@@ -213,7 +227,7 @@ struct EPUBReaderScreen: View {
                     EPUBChapterWebView(chapterURL: publication.chapters[chapterIndex].fileURL,
                                        readAccessURL: publication.extractionDirectory,
                                        fontSize: fontSize, pageColor: pageColor, typeface: typeface)
-                        .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)-\(pageMode)-\(typeface)")
+                        .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)-\(textColor)-\(pageMode)-\(typeface)")
                 } else if let errorMessage {
                     ContentUnavailableView("Couldn't open EPUB", systemImage: "book.closed", description: Text(errorMessage))
                 } else {
@@ -231,11 +245,21 @@ struct EPUBReaderScreen: View {
                             Slider(value: $fontSize, in: 14...32, step: 1)
                             Text("\(Int(fontSize)) pt")
                         }
-                        Section("Page color") {
-                            Picker("Page color", selection: $pageColor) {
+                        Section("Background color") {
+                            Picker("Background color", selection: $pageColor) {
                                 Text("Warm dark").tag("dark")
                                 Text("Parchment").tag("parchment")
                                 Text("Midnight").tag("night")
+                            }
+                        }
+                        Section("Text color") {
+                            Picker("Text color", selection: $textColor) {
+                                Text("Default").tag("default")
+                                Text("Cream").tag("cream")
+                                Text("White").tag("white")
+                                Text("Black").tag("black")
+                                Text("Sepia").tag("sepia")
+                                Text("Gold").tag("gold")
                             }
                         }
                         Section("Page navigation") {
