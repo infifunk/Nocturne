@@ -252,6 +252,35 @@ final class LibraryStore: ObservableObject {
         try save()
     }
 
+    func downloadAndImport(_ remoteURL: URL, title: String, preferredExtension: String?) async throws {
+        let (temporaryURL, response) = try await URLSession.shared.download(from: remoteURL)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw NSError(domain: "NocturneDownload", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "The source returned HTTP \(http.statusCode)."])
+        }
+        let urlExtension = remoteURL.pathExtension.lowercased()
+        let ext = (preferredExtension?.lowercased().isEmpty == false ? preferredExtension!.lowercased() : urlExtension)
+        guard ["epub", "pdf", "txt", "cbz", "cbr", "zip"].contains(ext) else {
+            throw NSError(domain: "NocturneDownload", code: 1, userInfo: [NSLocalizedDescriptionKey: "The source did not provide a supported book or comic file."])
+        }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let id = UUID()
+        let destinationName = id.uuidString + "." + ext
+        let destination = root.appendingPathComponent(destinationName)
+        try fm.moveItem(at: temporaryURL, to: destination)
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let item = LocalBook(id: id, title: cleanTitle.isEmpty ? "Untitled" : cleanTitle,
+                             fileName: destinationName, fileExtension: ext, dateAdded: Date(),
+                             lastOpened: nil, progress: 0,
+                             isPrivate: UserDefaults.standard.bool(forKey: "nocturne.privateReadingDefault"))
+        books.insert(item, at: 0)
+        do { try save() }
+        catch {
+            books.removeAll { $0.id == id }
+            try? fm.removeItem(at: destination)
+            throw error
+        }
+    }
+
     func fileURL(for book: LocalBook) -> URL { root.appendingPathComponent(book.fileName) }
 
     func markOpened(_ book: LocalBook) {
