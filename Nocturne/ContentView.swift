@@ -253,9 +253,9 @@ struct ReaderScreen: View {
                 } else if book.fileExtension == "txt" {
                     if readerPageMode == "paged" {
                         TabView(selection: $currentTextPage) {
-                            ForEach(Array(textPages.enumerated()), id: \.offset) { index, page in
+                            ForEach(textPages.indices, id: \.self) { index in
                                 ScrollView {
-                                    Text(page).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                                    Text(textPages[index]).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
                                 }.background(pageBackground).tag(index)
                             }
                         }.tabViewStyle(.page(indexDisplayMode: .automatic)).background(pageBackground)
@@ -501,7 +501,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment)
             Picker(title, selection: selection) {
-                ForEach(options, id: \.0) { option in Text(option.1).tag(option.0) }
+                ForEach(options.indices, id: \.self) { index in Text(options[index].1).tag(options[index].0) }
             }
             .pickerStyle(.menu)
             .tint(NocturnePalette.brass)
