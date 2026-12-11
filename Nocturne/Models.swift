@@ -35,6 +35,7 @@ struct Book: Identifiable, Hashable {
 }
 
 enum NocturnePalette {
+    private static var isLight: Bool { UserDefaults.standard.string(forKey: "nocturne.appearance") == "light" }
     private static var activeTheme: String {
         let saved = UserDefaults.standard.string(forKey: "nocturne.theme") ?? "automatic"
         guard saved == "automatic" else { return saved }
@@ -47,6 +48,7 @@ enum NocturnePalette {
         }
     }
     static var background: Color {
+        if isLight { return Color(red: 0.94, green: 0.91, blue: 0.85) }
         switch activeTheme {
         case "christmas": return Color(red: 0.055, green: 0.075, blue: 0.065)
         case "spring": return Color(red: 0.105, green: 0.085, blue: 0.085)
@@ -55,12 +57,14 @@ enum NocturnePalette {
         }
     }
     static var panel: Color {
-        activeTheme == "christmas" ? Color(red: 0.10, green: 0.14, blue: 0.11) : Color(red: 0.12, green: 0.105, blue: 0.09)
+        if isLight { return Color(red: 0.99, green: 0.97, blue: 0.92) }
+        return activeTheme == "christmas" ? Color(red: 0.10, green: 0.14, blue: 0.11) : Color(red: 0.12, green: 0.105, blue: 0.09)
     }
-    static var raised: Color { Color(red: 0.16, green: 0.135, blue: 0.11) }
-    static var parchment: Color { Color(red: 0.87, green: 0.81, blue: 0.69) }
-    static var muted: Color { Color(red: 0.59, green: 0.54, blue: 0.46) }
+    static var raised: Color { isLight ? Color(red: 0.88, green: 0.83, blue: 0.74) : Color(red: 0.16, green: 0.135, blue: 0.11) }
+    static var parchment: Color { isLight ? Color(red: 0.20, green: 0.16, blue: 0.12) : Color(red: 0.87, green: 0.81, blue: 0.69) }
+    static var muted: Color { isLight ? Color(red: 0.40, green: 0.35, blue: 0.29) : Color(red: 0.59, green: 0.54, blue: 0.46) }
     static var brass: Color {
+        if isLight { return Color(red: 0.43, green: 0.30, blue: 0.13) }
         switch activeTheme {
         case "christmas": return Color(red: 0.78, green: 0.68, blue: 0.39)
         case "spring": return Color(red: 0.72, green: 0.56, blue: 0.48)
@@ -183,9 +187,17 @@ final class LibraryStore: ObservableObject {
         try fm.createDirectory(at: destination, withIntermediateDirectories: true)
         let filesFolder = destination.appendingPathComponent("Books", isDirectory: true)
         try fm.createDirectory(at: filesFolder, withIntermediateDirectories: true)
-        for book in books {
-            let source = fileURL(for: book)
-            if fm.fileExists(atPath: source.path) { try fm.copyItem(at: source, to: filesFolder.appendingPathComponent(book.fileName)) }
+        do {
+            for book in books {
+                let source = fileURL(for: book)
+                guard fm.fileExists(atPath: source.path) else {
+                    throw NSError(domain: "NocturneBackup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot back up missing book file: \\(book.title)"])
+                }
+                try fm.copyItem(at: source, to: filesFolder.appendingPathComponent(book.fileName))
+            }
+        } catch {
+            try? fm.removeItem(at: destination)
+            throw error
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
