@@ -718,7 +718,7 @@ struct SettingsView: View {
                                     Spacer()
                                     Button("Restore") { confirmRestore = folder }.font(.system(size: 11, weight: .semibold)).tint(NocturnePalette.brass)
                                     Button("Export") {
-                                        do { backupShareURL = try library.createBackupArchive(); backupMessage = "Backup archive is ready to share."; backupError = false }
+                                        do { backupShareURL = try library.createBackupArchive(for: folder); backupMessage = "Selected backup archive is ready to share."; backupError = false }
                                         catch { backupMessage = error.localizedDescription; backupError = true }
                                     }.font(.system(size: 11, weight: .semibold)).tint(NocturnePalette.brass)
                                     Button(role: .destructive) {
