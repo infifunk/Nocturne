@@ -7,6 +7,7 @@ struct RootView: View {
     @EnvironmentObject private var catalog: CatalogViewModel
     @State private var selectedTab = AppTab.library
     @AppStorage("nocturne.theme") private var appTheme = "automatic"
+    @AppStorage("nocturne.appearance") private var appAppearance = "dark"
     var body: some View {
         TabView(selection: $selectedTab) {
             LibraryView().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
@@ -16,7 +17,7 @@ struct RootView: View {
             SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(AppTab.settings)
         }
         .tint(NocturnePalette.brass)
-        .id(appTheme)
+        .id(appTheme + appAppearance)
         .task { await catalog.loadRegistryAndDiscover() }
     }
 }
