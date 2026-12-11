@@ -20,7 +20,7 @@ enum ComicArchiveError: LocalizedError {
 
 enum CBZLoader {
     static func extractPages(from source: URL) throws -> [URL] {
-        let archive = try Archive(url: source, accessMode: .read)
+        let archive = try ZIPFoundation.Archive(url: source, accessMode: .read)
         let supported = ["jpg", "jpeg", "png", "webp", "gif", "heic"]
         let entries = archive.filter { entry in
             let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
