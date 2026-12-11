@@ -6,6 +6,7 @@ import QuickLook
 struct RootView: View {
     @EnvironmentObject private var catalog: CatalogViewModel
     @State private var selectedTab = AppTab.library
+    @AppStorage("nocturne.theme") private var appTheme = "automatic"
     var body: some View {
         TabView(selection: $selectedTab) {
             LibraryView().tabItem { Label("Library", systemImage: "books.vertical") }.tag(AppTab.library)
@@ -15,6 +16,7 @@ struct RootView: View {
             SettingsView().tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(AppTab.settings)
         }
         .tint(NocturnePalette.brass)
+        .id(appTheme)
         .task { await catalog.loadRegistryAndDiscover() }
     }
 }
@@ -224,7 +226,16 @@ struct ReaderScreen: View {
     @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
     @AppStorage("nocturne.reader.typeface") private var readerTypeface = "serif"
     @AppStorage("nocturne.reader.theme") private var readerTheme = "dark"
+    @AppStorage("nocturne.reader.pageMode") private var readerPageMode = "scroll"
+    @State private var currentTextPage = 0
     @State private var loadError: String?
+    private var textPages: [String] {
+        let characters = Array(text)
+        guard !characters.isEmpty else { return [""] }
+        return stride(from: 0, to: characters.count, by: 1800).map { start in
+            String(characters[start..<min(start + 1800, characters.count)])
+        }
+    }
     private var pageBackground: Color {
         switch readerTheme {
         case "parchment": return Color(red: 0.91, green: 0.86, blue: 0.75)
@@ -240,9 +251,19 @@ struct ReaderScreen: View {
                 if book.fileExtension == "pdf" {
                     PDFReaderView(url: library.fileURL(for: book))
                 } else if book.fileExtension == "txt" {
-                    ScrollView {
-                        Text(text).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
-                    }.background(pageBackground)
+                    if readerPageMode == "paged" {
+                        TabView(selection: $currentTextPage) {
+                            ForEach(Array(textPages.enumerated()), id: \.offset) { index, page in
+                                ScrollView {
+                                    Text(page).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                                }.background(pageBackground).tag(index)
+                            }
+                        }.tabViewStyle(.page(indexDisplayMode: .automatic)).background(pageBackground)
+                    } else {
+                        ScrollView {
+                            Text(text).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
+                        }.background(pageBackground)
+                    }
                 } else if ["epub","cbz","cbr","zip"].contains(book.fileExtension) {
                     QuickLookReader(url: library.fileURL(for: book))
                 } else {
@@ -258,6 +279,7 @@ struct ReaderScreen: View {
                         Section("Text size") { Slider(value: $fontSize, in: 14...30, step: 1); Text("\(Int(fontSize)) pt") }
                         Section("Typeface") { Picker("Typeface", selection: $readerTypeface) { Text("Serif").tag("serif"); Text("Standard").tag("standard"); Text("Rounded").tag("rounded") } }
                         Section("Page color") { Picker("Page color", selection: $readerTheme) { Text("Warm dark").tag("dark"); Text("Parchment").tag("parchment"); Text("Midnight").tag("night") } }
+                        Section("Page navigation") { Picker("Page navigation", selection: $readerPageMode) { Text("Continuous scroll").tag("scroll"); Text("Page by page").tag("paged") }.pickerStyle(.inline) }
                     } label: { Image(systemName: "textformat.size").foregroundStyle(NocturnePalette.brass) } }
                 }
             }
@@ -306,23 +328,183 @@ struct QuickLookReader: UIViewControllerRepresentable {
 
 struct SettingsView: View {
     @EnvironmentObject private var library: LibraryStore
+    @AppStorage("nocturne.theme") private var theme = "automatic"
+    @AppStorage("nocturne.appearance") private var appearance = "dark"
+    @AppStorage("nocturne.reader.fontSize") private var fontSize: Double = 19
+    @AppStorage("nocturne.reader.typeface") private var typeface = "serif"
+    @AppStorage("nocturne.reader.theme") private var readerTheme = "dark"
+    @AppStorage("nocturne.reader.pageMode") private var pageMode = "scroll"
+    @AppStorage("nocturne.privateReadingDefault") private var privateReadingDefault = false
     @State private var confirmDelete = false
+    @State private var confirmRestore: URL?
+    @State private var backupMessage: String?
+    @State private var backupError = false
+    @State private var backupRefresh = false
+
+    private func sizeText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
                     ScreenHeader(eyebrow: "Make it yours", title: "Settings")
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("LIBRARY STORAGE").font(.system(size: 10, weight: .semibold)).tracking(1.8).foregroundStyle(NocturnePalette.brass)
-                        HStack { Label("Books stored on device", systemImage: "internaldrive"); Spacer(); Text(ByteCountFormatter.string(fromByteCount: library.storageBytes, countStyle: .file)).foregroundStyle(NocturnePalette.brass) }.font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment).padding(14).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 12))
-                        HStack { Text("Imported books"); Spacer(); Text("\(library.books.count)").foregroundStyle(NocturnePalette.brass) }.font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment).padding(14).background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 12))
-                        Button(role: .destructive) { confirmDelete = true } label: { Label("Remove All Books", systemImage: "trash").frame(maxWidth: .infinity).padding(14).background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12)) }.disabled(library.books.isEmpty)
+
+                    settingsSection("APPEARANCE", subtitle: "Set Nocturne's atmosphere") {
+                        settingsPicker("Seasonal theme", selection: $theme, options: [
+                            ("automatic", "Automatic seasonal"),
+                            ("winter", "Winter"),
+                            ("spring", "Spring"),
+                            ("summer", "Summer"),
+                            ("autumn", "Autumn"),
+                            ("christmas", "Christmas Forge"),
+                            ("classic", "Dark Academia")
+                        ])
+                        settingsPicker("App appearance", selection: $appearance, options: [
+                            ("system", "Follow device"),
+                            ("light", "Light"),
+                            ("dark", "Dark")
+                        ])
+                        Text(theme == "automatic" ? "Seasonal theme follows the calendar: winter (Dec–Feb), spring (Mar–May), summer (Jun–Aug), autumn (Sep–Nov)." : "Manual theme selection is active and overrides the seasonal calendar.")
+                            .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
                     }
-                    Text("NOCTURNE · YOUR BOOKS ARE STORED LOCALLY").font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(NocturnePalette.muted).frame(maxWidth: .infinity).padding(.top, 10)
+
+                    settingsSection("READER PREFERENCES", subtitle: "Your reading experience is saved on this device") {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack { Text("Text size"); Spacer(); Text("\(Int(fontSize)) pt").foregroundStyle(NocturnePalette.brass) }
+                            Slider(value: $fontSize, in: 14...32, step: 1).tint(NocturnePalette.brass)
+                        }
+                        settingsPicker("Typeface", selection: $typeface, options: [("serif","Serif"),("standard","Standard"),("rounded","Rounded")])
+                        settingsPicker("Reader page color", selection: $readerTheme, options: [("dark","Warm dark"),("parchment","Parchment"),("night","Midnight")])
+                        settingsPicker("Page navigation", selection: $pageMode, options: [("scroll","Continuous scroll"),("paged","Page by page")])
+                        Text("These reader controls currently apply to TXT books. PDF uses its native PDF viewer; EPUB and comic reader controls will be connected when their dedicated readers are implemented.")
+                            .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
+                    }
+
+                    settingsSection("PRIVACY", subtitle: "Keep selected reading out of your normal history") {
+                        Toggle("Default new imports to private", isOn: $privateReadingDefault).tint(NocturnePalette.brass).foregroundStyle(NocturnePalette.parchment)
+                        Text("Private books remain stored on this device. They are hidden from the Library unless you turn on Show private books, and opening them does not update Continue Reading history.")
+                            .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
+                    }
+
+                    settingsSection("STORAGE", subtitle: "Manage books saved for offline reading") {
+                        HStack { Label("Books stored on device", systemImage: "internaldrive"); Spacer(); Text(sizeText(library.storageBytes)).foregroundStyle(NocturnePalette.brass) }
+                            .font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment)
+                        HStack { Text("Installed books"); Spacer(); Text("\(library.books.count)").foregroundStyle(NocturnePalette.brass) }
+                            .font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment)
+                        if library.books.isEmpty {
+                            Text("No downloaded books yet.").font(.system(size: 12)).foregroundStyle(NocturnePalette.muted)
+                        } else {
+                            ForEach(library.books) { book in
+                                HStack(spacing: 10) {
+                                    Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(book.title).font(.system(size: 13, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(1)
+                                        Text("\(book.displayFormat) · \(sizeText(library.fileSize(for: book)))").font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+                                    }
+                                    Spacer()
+                                    Button(role: .destructive) { library.remove(book) } label: { Image(systemName: "trash").font(.system(size: 13)) }
+                                        .accessibilityLabel("Remove \(book.title)")
+                                }
+                                .padding(.vertical, 5)
+                            }
+                        }
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            Label("Remove All Downloads", systemImage: "trash").frame(maxWidth: .infinity).padding(13)
+                                .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        }.disabled(library.books.isEmpty)
+                    }
+
+                    settingsSection("BACKUP & RESTORE", subtitle: "Create a local backup containing your library and book files") {
+                        Button {
+                            do {
+                                let folder = try library.createBackup()
+                                backupMessage = "Backup created: \(folder.lastPathComponent)"
+                                backupError = false
+                                backupRefresh.toggle()
+                            } catch {
+                                backupMessage = error.localizedDescription
+                                backupError = true
+                            }
+                        } label: {
+                            Label("Create Backup Now", systemImage: "externaldrive.badge.plus")
+                                .frame(maxWidth: .infinity).padding(13)
+                                .background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(NocturnePalette.parchment)
+                        }
+                        if let backupMessage {
+                            Text(backupMessage).font(.system(size: 11)).foregroundStyle(backupError ? .red : NocturnePalette.brass)
+                        }
+                        Text("LOCAL BACKUPS").font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(NocturnePalette.brass)
+                        if library.backupFolders.isEmpty {
+                            Text("No backups created yet.").font(.system(size: 12)).foregroundStyle(NocturnePalette.muted)
+                        } else {
+                            ForEach(library.backupFolders, id: \.path) { folder in
+                                HStack {
+                                    Image(systemName: "archivebox").foregroundStyle(NocturnePalette.brass)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(folder.lastPathComponent).font(.system(size: 12, design: .serif)).foregroundStyle(NocturnePalette.parchment)
+                                        Text("Library metadata and copied book files").font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+                                    }
+                                    Spacer()
+                                    Button("Restore") { confirmRestore = folder }.font(.system(size: 11, weight: .semibold)).tint(NocturnePalette.brass)
+                                    Button(role: .destructive) {
+                                        do { try library.deleteBackup(at: folder); backupRefresh.toggle() }
+                                        catch { backupMessage = error.localizedDescription; backupError = true }
+                                    } label: { Image(systemName: "trash") }.accessibilityLabel("Delete backup")
+                                }.padding(.vertical, 5)
+                            }
+                        }
+                        Text("Backups are stored inside Nocturne's private app storage. They protect against accidental library changes but are not an off-device backup; export/share support is not included yet.")
+                            .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
+                    }
+
+                    Text("NOCTURNE · YOUR BOOKS ARE STORED LOCALLY")
+                        .font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(NocturnePalette.muted)
+                        .frame(maxWidth: .infinity).padding(.top, 8)
                 }.padding(20)
-            }.background(NocturnePalette.background.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
-        }.confirmationDialog("Remove every imported book from this device?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Remove All Books", role: .destructive) { library.removeAll() }
+            }
+            .background(NocturnePalette.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .id(backupRefresh)
+        .confirmationDialog("Remove every downloaded book from this device?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Remove All Downloads", role: .destructive) { library.removeAll() }
+        }
+        .confirmationDialog("Restore this backup? Your current library will be replaced.", isPresented: Binding(get: { confirmRestore != nil }, set: { if !$0 { confirmRestore = nil } }), titleVisibility: .visible) {
+            Button("Restore Backup", role: .destructive) {
+                if let folder = confirmRestore {
+                    do { try library.restoreBackup(at: folder); backupMessage = "Backup restored successfully."; backupError = false }
+                    catch { backupMessage = error.localizedDescription; backupError = true }
+                    confirmRestore = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { confirmRestore = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func settingsSection<Content: View>(_ title: String, subtitle: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 10, weight: .semibold)).tracking(1.8).foregroundStyle(NocturnePalette.brass)
+                Text(subtitle).font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
+            }
+            content()
+        }
+        .padding(16)
+        .background(NocturnePalette.panel, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func settingsPicker(_ title: String, selection: Binding<String>, options: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 13)).foregroundStyle(NocturnePalette.parchment)
+            Picker(title, selection: selection) {
+                ForEach(options, id: \.0) { option in Text(option.1).tag(option.0) }
+            }
+            .pickerStyle(.menu)
+            .tint(NocturnePalette.brass)
         }
     }
 }
