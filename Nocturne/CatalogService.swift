@@ -75,6 +75,10 @@ final class CatalogViewModel: ObservableObject {
     }
 }
 
+private extension UInt8 {
+    var isASCIIWhitespace: Bool { self == 9 || self == 10 || self == 13 || self == 32 }
+}
+
 private final class OPDSParser: NSObject, XMLParserDelegate {
     private var books: [Book] = []
     private var currentTitle = ""
@@ -91,6 +95,9 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
     private var baseURL: URL?
 
     static func parse(data: Data, sourceName: String, baseURL: URL) -> [Book] {
+        if let first = data.first(where: { !$0.isASCIIWhitespace }), first == 123 {
+            return parseOPDS2(data: data, sourceName: sourceName, baseURL: baseURL)
+        }
         let parser = OPDSParser()
         parser.sourceName = sourceName
         parser.baseURL = baseURL
@@ -98,6 +105,60 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
         xml.delegate = parser
         xml.parse()
         return parser.books
+    }
+
+    private static func parseOPDS2(data: Data, sourceName: String, baseURL: URL) -> [Book] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let publications = root["publications"] as? [[String: Any]] else { return [] }
+        return publications.compactMap { publication in
+            let metadata = publication["metadata"] as? [String: Any] ?? [:]
+            let title = metadata["title"] as? String ?? ""
+            guard !title.isEmpty else { return nil }
+            let identifier = metadata["identifier"] as? String ?? "\(sourceName):\(title)"
+            var authors: [String] = []
+            if let values = metadata["author"] as? [[String: Any]] {
+                authors = values.compactMap { $0["name"] as? String }
+            } else if let values = metadata["authors"] as? [[String: Any]] {
+                authors = values.compactMap { $0["name"] as? String }
+            } else if let author = metadata["author"] as? String {
+                authors = [author]
+            }
+            let summary = metadata["description"] as? String ?? ""
+            var coverURL: URL?
+            var detailURL: URL?
+            var downloadURL: URL?
+            var downloadFormat: String?
+            let links = publication["links"] as? [[String: Any]] ?? []
+            for link in links {
+                guard let href = link["href"] as? String,
+                      let url = URL(string: href, relativeTo: baseURL)?.absoluteURL else { continue }
+                let rels = (link["rel"] as? [String]) ?? [(link["rel"] as? String ?? "").lowercased()]
+                let type = (link["type"] as? String ?? "").lowercased()
+                if rels.contains(where: { $0.contains("cover") }) || type.hasPrefix("image/") {
+                    if coverURL == nil { coverURL = url }
+                } else if rels.contains(where: { $0.contains("acquisition") }) {
+                    downloadURL = url
+                    switch type {
+                    case "application/epub+zip": downloadFormat = "epub"
+                    case "application/pdf": downloadFormat = "pdf"
+                    case "text/plain": downloadFormat = "txt"
+                    case "application/vnd.comicbook+zip", "application/x-cbz": downloadFormat = "cbz"
+                    case "application/vnd.comicbook-rar", "application/x-cbr", "application/vnd.rar", "application/x-rar-compressed": downloadFormat = "cbr"
+                    case "application/zip": downloadFormat = "zip"
+                    default: downloadFormat = nil
+                    }
+                } else if rels.contains(where: { $0 == "self" || $0 == "alternate" }) {
+                    detailURL = url
+                }
+            }
+            if coverURL == nil, let images = publication["images"] as? [[String: Any]],
+               let href = images.first?["href"] as? String {
+                coverURL = URL(string: href, relativeTo: baseURL)?.absoluteURL
+            }
+            return Book(id: identifier, title: title, authors: authors, summary: summary,
+                        coverURL: coverURL, detailURL: detailURL, downloadURL: downloadURL,
+                        downloadFormat: downloadFormat, sourceName: sourceName)
+        }
     }
 
     static func searchURL(in feedURL: URL, term: String) -> URL? {
