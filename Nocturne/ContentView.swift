@@ -199,7 +199,10 @@ struct BookTile: View {
 
 struct SearchView: View {
     @EnvironmentObject private var catalog: CatalogViewModel
+    @EnvironmentObject private var library: LibraryStore
     @State private var query = ""
+    @State private var downloadingIDs: Set<String> = []
+    @State private var downloadMessages: [String: String] = [:]
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
@@ -219,7 +222,26 @@ struct SearchView: View {
                                     Text(book.title).font(.system(size: 15, design: .serif)).foregroundStyle(NocturnePalette.parchment)
                                     Text(book.authorLine).font(.caption).foregroundStyle(NocturnePalette.muted)
                                     Text(book.sourceName).font(.system(size: 10)).foregroundStyle(NocturnePalette.brass)
-                                }; Spacer()
+                                    if let message = downloadMessages[book.id] {
+                                        Text(message).font(.system(size: 9)).foregroundStyle(message == "Saved offline" ? NocturnePalette.brass : .red).lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                if let url = book.downloadURL {
+                                    Button {
+                                        Task {
+                                            downloadingIDs.insert(book.id)
+                                            defer { downloadingIDs.remove(book.id) }
+                                            do {
+                                                try await library.downloadAndImport(url, title: book.title, preferredExtension: book.downloadFormat)
+                                                downloadMessages[book.id] = "Saved offline"
+                                            } catch { downloadMessages[book.id] = error.localizedDescription }
+                                        }
+                                    } label: {
+                                        if downloadingIDs.contains(book.id) { ProgressView().tint(NocturnePalette.brass) }
+                                        else { Image(systemName: "arrow.down.circle.fill").font(.system(size: 21)).foregroundStyle(NocturnePalette.brass) }
+                                    }.disabled(downloadingIDs.contains(book.id))
+                                }
                             }
                         }
                     }
