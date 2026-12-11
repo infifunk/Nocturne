@@ -404,6 +404,10 @@ final class LibraryStore: ObservableObject {
 
     func createBackupArchive() throws -> URL {
         let folder = try createBackup()
+        return try createBackupArchive(for: folder)
+    }
+
+    func createBackupArchive(for folder: URL) throws -> URL {
         let archiveURL = backupRoot.appendingPathComponent(folder.lastPathComponent + ".zip")
         if fm.fileExists(atPath: archiveURL.path) { try fm.removeItem(at: archiveURL) }
         try fm.zipItem(at: folder, to: archiveURL, shouldKeepParent: true)
