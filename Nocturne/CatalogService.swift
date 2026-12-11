@@ -9,7 +9,7 @@ final class CatalogViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var registryLoaded = false
 
-    private let registryURL = URL(string: "https://raw.githubusercontent.com/infifunk/Nocturne/main/catalog/sources.json")!
+    private let registryURL = URL(string: "https://raw.githubusercontent.com/infifunk/Nocturne/main/sources.json")!
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 18
