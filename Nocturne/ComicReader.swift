@@ -30,7 +30,9 @@ enum CBZLoader {
         guard !entries.isEmpty else { throw ComicArchiveError.noPages }
 
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Nocturne/ComicPages/" + UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("Nocturne/ComicPages/" + source.deletingPathExtension().lastPathComponent, isDirectory: true)
+        let cachedPages = (try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil))?.filter { supported.contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
+        if !cachedPages.isEmpty { return cachedPages }
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         var result: [URL] = []
         for (index, entry) in entries.enumerated() {
@@ -53,7 +55,9 @@ enum CBZLoader {
         if entries.contains(where: { $0.encrypted }) { throw ComicArchiveError.encryptedRAR }
 
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Nocturne/ComicPages/" + UUID().uuidString, isDirectory: true)
+            .appendingPathComponent("Nocturne/ComicPages/" + source.deletingPathExtension().lastPathComponent, isDirectory: true)
+        let cachedPages = (try? FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil))?.filter { ["jpg", "jpeg", "png", "webp", "gif", "heic"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
+        if !cachedPages.isEmpty { return cachedPages }
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         var result: [URL] = []
         for (index, entry) in entries.enumerated() {
