@@ -1,14 +1,19 @@
 import SwiftUI
 import ZIPFoundation
+import Unrar
 
 enum ComicArchiveError: LocalizedError {
     case invalidArchive
     case noPages
+    case encryptedRAR
+    case unsupportedMultiVolumeRAR
 
     var errorDescription: String? {
         switch self {
         case .invalidArchive: return "This comic archive could not be opened."
-        case .noPages: return "No image pages were found in this CBZ."
+        case .noPages: return "No image pages were found in this comic archive."
+        case .encryptedRAR: return "This CBR is password-protected. Password entry is not supported yet."
+        case .unsupportedMultiVolumeRAR: return "This CBR is part of a multi-volume RAR set, which is not supported yet."
         }
     }
 }
@@ -32,6 +37,30 @@ enum CBZLoader {
             let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
             let destination = cache.appendingPathComponent(String(format: "%05d.%@", index, ext))
             try archive.extract(entry, to: destination)
+            result.append(destination)
+        }
+        return result
+    }
+
+    static func extractRARPages(from source: URL) throws -> [URL] {
+        let archive = try Unrar.Archive(fileURL: source)
+        if archive.isVolume { throw ComicArchiveError.unsupportedMultiVolumeRAR }
+        let entries = try archive.entries().filter { entry in
+            let ext = URL(fileURLWithPath: entry.fileName).pathExtension.lowercased()
+            return !entry.directory && ["jpg", "jpeg", "png", "webp", "gif", "heic"].contains(ext)
+        }.sorted { $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending }
+        guard !entries.isEmpty else { throw ComicArchiveError.noPages }
+        if entries.contains(where: { $0.encrypted }) { throw ComicArchiveError.encryptedRAR }
+
+        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Nocturne/ComicPages/" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        var result: [URL] = []
+        for (index, entry) in entries.enumerated() {
+            let ext = URL(fileURLWithPath: entry.fileName).pathExtension.lowercased()
+            let destination = cache.appendingPathComponent(String(format: "%05d.%@", index, ext))
+            let data = try archive.extract(entry)
+            try data.write(to: destination, options: .atomic)
             result.append(destination)
         }
         return result
@@ -80,7 +109,10 @@ struct CBZReaderScreen: View {
         }
         .task {
             do {
-                pages = try CBZLoader.extractPages(from: library.fileURL(for: book))
+                let archiveURL = library.fileURL(for: book)
+                pages = book.fileExtension == "cbr"
+                    ? try CBZLoader.extractRARPages(from: archiveURL)
+                    : try CBZLoader.extractPages(from: archiveURL)
                 pageIndex = min(Int(book.progress * Double(max(pages.count - 1, 0))), max(pages.count - 1, 0))
                 library.markOpened(book)
             } catch { errorMessage = error.localizedDescription }
