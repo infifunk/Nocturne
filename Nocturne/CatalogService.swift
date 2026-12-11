@@ -84,6 +84,7 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
     private var currentCover: URL?
     private var currentDetail: URL?
     private var currentDownload: URL?
+    private var currentDownloadFormat: String?
     private var currentText = ""
     private var insideEntry = false
     private var sourceName = ""
@@ -115,12 +116,23 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
         if name == "entry" {
             insideEntry = true
             currentTitle = ""; currentAuthors = []; currentSummary = ""; currentID = ""
-            currentCover = nil; currentDetail = nil; currentDownload = nil
+            currentCover = nil; currentDetail = nil; currentDownload = nil; currentDownloadFormat = nil
         } else if insideEntry && name == "link", let href = attributeDict["href"], let url = URL(string: href, relativeTo: baseURL)?.absoluteURL {
             let rel = (attributeDict["rel"] ?? "").lowercased()
             let type = (attributeDict["type"] ?? "").lowercased()
             if rel.contains("image") || type.contains("image") { currentCover = url }
-            else if rel.contains("acquisition") { currentDownload = url }
+            else if rel.contains("acquisition") {
+                currentDownload = url
+                switch type {
+                case "application/epub+zip": currentDownloadFormat = "epub"
+                case "application/pdf": currentDownloadFormat = "pdf"
+                case "text/plain": currentDownloadFormat = "txt"
+                case "application/vnd.comicbook+zip", "application/x-cbz": currentDownloadFormat = "cbz"
+                case "application/vnd.comicbook-rar", "application/x-cbr", "application/vnd.rar", "application/x-rar-compressed": currentDownloadFormat = "cbr"
+                case "application/zip": currentDownloadFormat = "zip"
+                default: currentDownloadFormat = nil
+                }
+            }
             else if rel.isEmpty || rel == "alternate" { currentDetail = url }
         }
         currentText = ""
@@ -142,7 +154,7 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
                     books.append(Book(id: currentID.isEmpty ? "\(sourceName):\(currentTitle)" : currentID,
                                       title: currentTitle, authors: currentAuthors, summary: currentSummary,
                                       coverURL: currentCover, detailURL: currentDetail, downloadURL: currentDownload,
-                                      sourceName: sourceName))
+                                      downloadFormat: currentDownloadFormat, sourceName: sourceName))
                 }
                 insideEntry = false
             default: break
