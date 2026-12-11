@@ -127,6 +127,9 @@ struct EPUBChapterWebView: UIViewRepresentable {
     let readAccessURL: URL
     let fontSize: Double
     let pageColor: String
+    let typeface: String
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -134,26 +137,50 @@ struct EPUBChapterWebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
+        webView.navigationDelegate = context.coordinator
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface)
         webView.loadFileURL(chapterURL, allowingReadAccessTo: readAccessURL)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        let background: String
-        let foreground: String
-        switch pageColor {
-        case "parchment": background = "#e9ddc2"; foreground = "#30261d"
-        case "night": background = "#08090d"; foreground = "#dedbd4"
-        default: background = "#17130f"; foreground = "#ded6c5"
+        context.coordinator.update(webView, fontSize: fontSize, pageColor: pageColor, typeface: typeface)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        private var fontSize: Double = 19
+        private var pageColor = "dark"
+        private var typeface = "serif"
+
+        func update(_ webView: WKWebView, fontSize: Double, pageColor: String, typeface: String) {
+            self.fontSize = fontSize
+            self.pageColor = pageColor
+            self.typeface = typeface
+            apply(to: webView)
         }
-        let css = """
-        (function() {
-          let style = document.getElementById('nocturne-reader-style');
-          if (!style) { style = document.createElement('style'); style.id = 'nocturne-reader-style'; document.head.appendChild(style); }
-          style.textContent = 'html,body { background: \(background) !important; color: \(foreground) !important; } body { font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }';
-        })();
-        """
-        webView.evaluateJavaScript(css, completionHandler: nil)
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            apply(to: webView)
+        }
+
+        private func apply(to webView: WKWebView) {
+            let background: String
+            let foreground: String
+            switch pageColor {
+            case "parchment": background = "#e9ddc2"; foreground = "#30261d"
+            case "night": background = "#08090d"; foreground = "#dedbd4"
+            default: background = "#17130f"; foreground = "#ded6c5"
+            }
+            let family = typeface == "rounded" ? "system-ui, sans-serif" : (typeface == "standard" ? "Arial, sans-serif" : "Georgia, serif")
+            let css = """
+            (function() {
+              let style = document.getElementById('nocturne-reader-style');
+              if (!style) { style = document.createElement('style'); style.id = 'nocturne-reader-style'; document.head.appendChild(style); }
+              style.textContent = 'html,body { background: \(background) !important; color: \(foreground) !important; } body { font-family: \(family) !important; font-size: \(Int(fontSize))px !important; line-height: 1.65 !important; padding: 1.2em !important; } img,svg,video { max-width: 100% !important; height: auto !important; }';
+            })();
+            """
+            webView.evaluateJavaScript(css, completionHandler: nil)
+        }
     }
 }
 
@@ -175,7 +202,7 @@ struct EPUBReaderScreen: View {
                 if let publication, publication.chapters.indices.contains(chapterIndex) {
                     EPUBChapterWebView(chapterURL: publication.chapters[chapterIndex].fileURL,
                                        readAccessURL: publication.extractionDirectory,
-                                       fontSize: fontSize, pageColor: pageColor)
+                                       fontSize: fontSize, pageColor: pageColor, typeface: typeface)
                         .id(publication.chapters[chapterIndex].id + "-\(Int(fontSize))-\(pageColor)")
                 } else if let errorMessage {
                     ContentUnavailableView("Couldn't open EPUB", systemImage: "book.closed", description: Text(errorMessage))
