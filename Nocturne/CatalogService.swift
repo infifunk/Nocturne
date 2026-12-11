@@ -41,7 +41,7 @@ final class CatalogViewModel: ObservableObject {
                 for await batch in group { all.append(contentsOf: batch) }
                 return all
             }
-            discoverBooks = Array(Dictionary(grouping: loaded, by: \.id).compactMap { $0.value.first }.prefix(60))
+            discoverBooks = Array(Dictionary(grouping: loaded.filter { Self.isSupportedWesternContent($0) }, by: \.id).compactMap { $0.value.first }.prefix(60))
             if discoverBooks.isEmpty {
                 errorMessage = "Sources are connected, but none returned readable book entries. Some catalogs may require a different feed URL."
             }
@@ -72,7 +72,13 @@ final class CatalogViewModel: ObservableObject {
             for await batch in group { all.append(contentsOf: batch) }
             return all
         }
-        searchResults = Array(Dictionary(grouping: found, by: \.id).compactMap { $0.value.first }.prefix(100))
+        searchResults = Array(Dictionary(grouping: found.filter { Self.isSupportedWesternContent($0) }, by: \.id).compactMap { $0.value.first }.prefix(100))
+    }
+
+    private static func isSupportedWesternContent(_ book: Book) -> Bool {
+        let text = "\(book.title) \(book.summary)".folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let excluded = ["manga", "manhwa", "manhua", "webtoon", "light novel", "anime"]
+        return !excluded.contains(where: { text.contains($0) })
     }
 }
 
