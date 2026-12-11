@@ -59,9 +59,10 @@ final class CatalogViewModel: ObservableObject {
         let found = await withTaskGroup(of: [Book].self, returning: [Book].self) { group in
             for source in candidates {
                 group.addTask { [session] in
-                    guard let root = source.catalogURL,
-                          let url = OPDSParser.searchURL(in: root, term: term) else { return [] }
+                    guard let root = source.catalogURL else { return [] }
                     do {
+                        let (feedData, _) = try await session.data(from: root)
+                        guard let url = OPDSParser.searchURL(in: feedData, feedURL: root, term: term) else { return [] }
                         let (data, _) = try await session.data(from: url)
                         return OPDSParser.parse(data: data, sourceName: source.name, baseURL: url)
                     } catch { return [] }
@@ -77,6 +78,15 @@ final class CatalogViewModel: ObservableObject {
 
 private extension UInt8 {
     var isASCIIWhitespace: Bool { self == 9 || self == 10 || self == 13 || self == 32 }
+}
+
+private final class SearchTemplateParser: NSObject, XMLParserDelegate {
+    var template: String?
+    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
+        guard elementName.lowercased() == "link",
+              (attributeDict["rel"] ?? "").lowercased() == "search" else { return }
+        template = attributeDict["template"] ?? attributeDict["href"]
+    }
 }
 
 private final class OPDSParser: NSObject, XMLParserDelegate {
@@ -161,15 +171,33 @@ private final class OPDSParser: NSObject, XMLParserDelegate {
         }
     }
 
-    static func searchURL(in feedURL: URL, term: String) -> URL? {
-        // OPDS search templates are normally discovered in the feed's <link rel="search"> element.
-        // A provider without a search template is skipped rather than guessed.
-        guard var components = URLComponents(url: feedURL, resolvingAgainstBaseURL: false) else { return nil }
-        if components.path.contains("search.opds") {
-            components.queryItems = [URLQueryItem(name: "search", value: term)]
-            return components.url
+    static func searchURL(in data: Data, feedURL: URL, term: String) -> URL? {
+        let allowed = CharacterSet.urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+"))
+        let encoded = term.addingPercentEncoding(withAllowedCharacters: allowed) ?? term
+        if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let links = root["links"] as? [[String: Any]],
+           let search = links.first(where: { (($0["rel"] as? String) == "search") }),
+           let template = search["href"] as? String {
+            let expanded = template.replacingOccurrences(of: "{searchTerms}", with: encoded)
+                .replacingOccurrences(of: "{query}", with: encoded)
+            return URL(string: expanded, relativeTo: feedURL)?.absoluteURL
         }
-        return nil
+
+        let searchDelegate = SearchTemplateParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = searchDelegate
+        _ = parser.parse()
+        if let template = searchDelegate.template {
+            let expanded = template.replacingOccurrences(of: "{searchTerms}", with: encoded)
+                .replacingOccurrences(of: "{query}", with: encoded)
+            return URL(string: expanded, relativeTo: feedURL)?.absoluteURL
+        }
+
+        // Project Gutenberg's published search endpoint uses a query parameter.
+        guard var components = URLComponents(url: feedURL, resolvingAgainstBaseURL: false),
+              components.path.contains("search.opds") else { return nil }
+        components.queryItems = [URLQueryItem(name: "query", value: term)]
+        return components.url
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
