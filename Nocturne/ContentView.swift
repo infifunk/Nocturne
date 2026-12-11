@@ -358,6 +358,8 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var backupError = false
     @State private var backupRefresh = false
+    @State private var backupShareURL: URL?
+    @State private var showBackupImporter = false
 
     private func sizeText(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
@@ -437,8 +439,9 @@ struct SettingsView: View {
                     settingsSection("BACKUP & RESTORE", subtitle: "Create a local backup containing your library and book files") {
                         Button {
                             do {
-                                let folder = try library.createBackup()
-                                backupMessage = "Backup created: \(folder.lastPathComponent)"
+                                let archive = try library.createBackupArchive()
+                                backupShareURL = archive
+                                backupMessage = "Backup created and ready to export: \(archive.lastPathComponent)"
                                 backupError = false
                                 backupRefresh.toggle()
                             } catch {
@@ -454,6 +457,20 @@ struct SettingsView: View {
                         if let backupMessage {
                             Text(backupMessage).font(.system(size: 11)).foregroundStyle(backupError ? .red : NocturnePalette.brass)
                         }
+                        if let backupShareURL {
+                            ShareLink(item: backupShareURL) {
+                                Label("Export Latest Backup", systemImage: "square.and.arrow.up")
+                                    .frame(maxWidth: .infinity).padding(12)
+                                    .background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 10))
+                                    .foregroundStyle(NocturnePalette.parchment)
+                            }
+                        }
+                        Button { showBackupImporter = true } label: {
+                            Label("Restore from Backup ZIP", systemImage: "square.and.arrow.down")
+                                .frame(maxWidth: .infinity).padding(12)
+                                .background(NocturnePalette.raised, in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(NocturnePalette.parchment)
+                        }
                         Text("LOCAL BACKUPS").font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(NocturnePalette.brass)
                         if library.backupFolders.isEmpty {
                             Text("No backups created yet.").font(.system(size: 12)).foregroundStyle(NocturnePalette.muted)
@@ -467,6 +484,10 @@ struct SettingsView: View {
                                     }
                                     Spacer()
                                     Button("Restore") { confirmRestore = folder }.font(.system(size: 11, weight: .semibold)).tint(NocturnePalette.brass)
+                                    Button("Export") {
+                                        do { backupShareURL = try library.createBackupArchive(); backupMessage = "Backup archive is ready to share."; backupError = false }
+                                        catch { backupMessage = error.localizedDescription; backupError = true }
+                                    }.font(.system(size: 11, weight: .semibold)).tint(NocturnePalette.brass)
                                     Button(role: .destructive) {
                                         do { try library.deleteBackup(at: folder); backupRefresh.toggle() }
                                         catch { backupMessage = error.localizedDescription; backupError = true }
@@ -474,7 +495,7 @@ struct SettingsView: View {
                                 }.padding(.vertical, 5)
                             }
                         }
-                        Text("Backups are stored inside Nocturne's private app storage. They protect against accidental library changes but are not an off-device backup; export/share support is not included yet.")
+                        Text("Backups include the book files and library metadata. Use Export Latest Backup or Restore from Backup ZIP to move a backup off-device or bring one back.")
                             .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
                     }
 
@@ -487,6 +508,18 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .id(backupRefresh)
+        .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.zip], allowsMultipleSelection: false) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                try library.restoreBackupArchive(at: url)
+                backupMessage = "Backup restored successfully."
+                backupError = false
+                backupRefresh.toggle()
+            } catch {
+                backupMessage = error.localizedDescription
+                backupError = true
+            }
+        }
         .confirmationDialog("Remove every downloaded book from this device?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove All Downloads", role: .destructive) { library.removeAll() }
         }
