@@ -261,7 +261,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func setProgress(_ progress: Double, for book: LocalBook) {
-        guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        guard let i = books.firstIndex(where: { $0.id == book.id }), !books[i].isPrivate else { return }
         books[i].progress = min(1, max(0, progress))
         try? save()
     }
