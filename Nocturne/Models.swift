@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import ZIPFoundation
 
 struct CatalogRegistry: Decodable {
     let catalogName: String?
@@ -228,6 +229,35 @@ final class LibraryStore: ObservableObject {
         }
         books = restored
         try save()
+    }
+
+    func createBackupArchive() throws -> URL {
+        let folder = try createBackup()
+        let archiveURL = backupRoot.appendingPathComponent(folder.lastPathComponent + ".zip")
+        if fm.fileExists(atPath: archiveURL.path) { try fm.removeItem(at: archiveURL) }
+        try fm.zipItem(at: folder, to: archiveURL, shouldKeepParent: true)
+        return archiveURL
+    }
+
+    func restoreBackupArchive(at archiveURL: URL) throws {
+        let didAccess = archiveURL.startAccessingSecurityScopedResource()
+        defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
+        let temporary = fm.temporaryDirectory.appendingPathComponent("Nocturne-Restore-" + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: temporary, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: temporary) }
+        try fm.unzipItem(at: archiveURL, to: temporary)
+        let directManifest = temporary.appendingPathComponent("library.json")
+        let backupFolder: URL
+        if fm.fileExists(atPath: directManifest.path) {
+            backupFolder = temporary
+        } else {
+            let folders = (try? fm.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
+            guard let folder = folders.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("library.json").path) }) else {
+                throw NSError(domain: "NocturneBackup", code: 3, userInfo: [NSLocalizedDescriptionKey: "This ZIP does not contain a valid Nocturne backup."])
+            }
+            backupFolder = folder
+        }
+        try restoreBackup(at: backupFolder)
     }
 
     func deleteBackup(at folder: URL) throws { try fm.removeItem(at: folder) }
