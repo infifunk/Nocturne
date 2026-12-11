@@ -435,7 +435,11 @@ final class LibraryStore: ObservableObject {
         try restoreBackup(at: backupFolder)
     }
 
-    func deleteBackup(at folder: URL) throws { try fm.removeItem(at: folder) }
+    func deleteBackup(at folder: URL) throws {
+        try fm.removeItem(at: folder)
+        let archive = backupRoot.appendingPathComponent(folder.lastPathComponent + ".zip")
+        if fm.fileExists(atPath: archive.path) { try fm.removeItem(at: archive) }
+    }
 
     private func save() throws {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
