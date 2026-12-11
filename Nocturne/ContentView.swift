@@ -249,8 +249,12 @@ struct ReaderScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if book.fileExtension == "pdf" {
-                    PDFReaderView(url: library.fileURL(for: book))
+                if book.fileExtension == "epub" {
+                    EPUBReaderScreen(book: book)
+                } else if book.fileExtension == "cbz" {
+                    CBZReaderScreen(book: book)
+                } else if book.fileExtension == "pdf" {
+                    PDFReaderView(url: library.fileURL(for: book), pageMode: readerPageMode, pageColor: readerTheme)
                 } else if book.fileExtension == "txt" {
                     if readerPageMode == "paged" {
                         TabView(selection: $currentTextPage) {
@@ -298,16 +302,29 @@ struct ReaderScreen: View {
 
 struct PDFReaderView: UIViewRepresentable {
     let url: URL
+    let pageMode: String
+    let pageColor: String
+    private var backgroundColor: UIColor {
+        switch pageColor {
+        case "parchment": return UIColor(red: 0.91, green: 0.86, blue: 0.75, alpha: 1)
+        case "night": return UIColor(red: 0.025, green: 0.025, blue: 0.035, alpha: 1)
+        default: return UIColor(red: 0.075, green: 0.067, blue: 0.061, alpha: 1)
+        }
+    }
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
         view.autoScales = true
-        view.displayMode = .singlePageContinuous
-        view.displayDirection = .vertical
-        view.backgroundColor = UIColor(red: 0.075, green: 0.067, blue: 0.061, alpha: 1)
         view.document = PDFDocument(url: url)
+        apply(to: view)
         return view
     }
-    func updateUIView(_ uiView: PDFView, context: Context) {}
+    func updateUIView(_ uiView: PDFView, context: Context) { apply(to: uiView) }
+    private func apply(to view: PDFView) {
+        view.displayMode = pageMode == "paged" ? .singlePage : .singlePageContinuous
+        view.displayDirection = pageMode == "paged" ? .horizontal : .vertical
+        view.backgroundColor = backgroundColor
+        view.pageShadowsEnabled = true
+    }
 }
 
 struct QuickLookReader: UIViewControllerRepresentable {
@@ -379,7 +396,7 @@ struct SettingsView: View {
                         settingsPicker("Typeface", selection: $typeface, options: [("serif","Serif"),("standard","Standard"),("rounded","Rounded")])
                         settingsPicker("Reader page color", selection: $readerTheme, options: [("dark","Warm dark"),("parchment","Parchment"),("night","Midnight")])
                         settingsPicker("Page navigation", selection: $pageMode, options: [("scroll","Continuous scroll"),("paged","Page by page")])
-                        Text("These reader controls currently apply to TXT books. PDF uses its native PDF viewer; EPUB and comic reader controls will be connected when their dedicated readers are implemented.")
+                        Text("Font size, typeface, and page color apply to TXT and EPUB. PDF uses native PDF rendering with the selected navigation mode. CBZ uses image-page navigation. CBR/RAR is not yet supported by the built-in comic reader.")
                             .font(.system(size: 11)).foregroundStyle(NocturnePalette.muted)
                     }
 
