@@ -310,14 +310,26 @@ final class LibraryStore: ObservableObject {
         try? save()
     }
 
+    private func removeReaderCache(for book: LocalBook) {
+        let cacheName = URL(fileURLWithPath: book.fileName).deletingPathExtension().lastPathComponent
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        try? fm.removeItem(at: support.appendingPathComponent("Nocturne/EPUBCache/\(cacheName)", isDirectory: true))
+        try? fm.removeItem(at: caches.appendingPathComponent("Nocturne/ComicPages/\(cacheName)", isDirectory: true))
+    }
+
     func remove(_ book: LocalBook) {
         try? fm.removeItem(at: fileURL(for: book))
+        removeReaderCache(for: book)
         books.removeAll { $0.id == book.id }
         try? save()
     }
 
     func removeAll() {
-        for book in books { try? fm.removeItem(at: fileURL(for: book)) }
+        for book in books {
+            try? fm.removeItem(at: fileURL(for: book))
+            removeReaderCache(for: book)
+        }
         books = []
         try? save()
     }
