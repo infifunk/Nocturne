@@ -267,9 +267,31 @@ struct ReaderScreen: View {
                             }
                         }.tabViewStyle(.page(indexDisplayMode: .automatic)).background(pageBackground)
                     } else {
-                        ScrollView {
-                            Text(text).font(.system(size: fontSize, design: textDesign)).foregroundStyle(pageForeground).lineSpacing(8).frame(maxWidth: .infinity, alignment: .leading).padding(22)
-                        }.background(pageBackground)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 0) {
+                                    ForEach(textPages.indices, id: \.self) { index in
+                                        Text(textPages[index])
+                                            .font(.system(size: fontSize, design: textDesign))
+                                            .foregroundStyle(pageForeground)
+                                            .lineSpacing(8)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(22)
+                                            .id(index)
+                                            .onAppear {
+                                                if textPages.count > 1 {
+                                                    library.setProgress(Double(index) / Double(textPages.count - 1), for: book)
+                                                }
+                                            }
+                                    }
+                                }
+                            }
+                            .background(pageBackground)
+                            .onChange(of: textPages.count) { _, count in
+                                guard count > 0 else { return }
+                                proxy.scrollTo(currentTextPage, anchor: .top)
+                            }
+                        }
                     }
                 } else if ["epub","cbz","cbr","zip"].contains(book.fileExtension) {
                     QuickLookReader(url: library.fileURL(for: book))
