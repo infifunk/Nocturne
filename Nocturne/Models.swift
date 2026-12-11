@@ -1,6 +1,7 @@
 import SwiftUI
 import Foundation
 import ZIPFoundation
+import UIKit
 
 struct CatalogRegistry: Decodable {
     let catalogName: String?
@@ -38,7 +39,11 @@ struct Book: Identifiable, Hashable {
 
 enum NocturnePalette {
     private static var appearance: String { UserDefaults.standard.string(forKey: "nocturne.appearance") ?? "dark" }
-    private static var isLight: Bool { appearance == "light" }
+    private static var isLight: Bool {
+        if appearance == "light" { return true }
+        if appearance == "system" { return UITraitCollection.current.userInterfaceStyle == .light }
+        return false
+    }
     private static var activeTheme: String {
         let saved = UserDefaults.standard.string(forKey: "nocturne.theme") ?? "automatic"
         guard saved == "automatic" else { return saved }
