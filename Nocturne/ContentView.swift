@@ -148,7 +148,11 @@ struct DiscoverView: View {
     }
 }
 struct BookTile: View {
+    @EnvironmentObject private var library: LibraryStore
     let book: Book
+    @State private var isDownloading = false
+    @State private var downloadMessage: String?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ZStack {
@@ -156,10 +160,39 @@ struct BookTile: View {
                 if let url = book.coverURL {
                     AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Image(systemName: "book.closed").foregroundStyle(NocturnePalette.brass) }.clipShape(RoundedRectangle(cornerRadius: 8))
                 } else { Image(systemName: "book.closed").font(.system(size: 35)).foregroundStyle(NocturnePalette.brass) }
-            }.frame(height: 178)
+            }.frame(height: 178).clipped()
             Text(book.title).font(.system(size: 14, weight: .medium, design: .serif)).foregroundStyle(NocturnePalette.parchment).lineLimit(2)
             Text(book.authorLine).font(.system(size: 11)).foregroundStyle(NocturnePalette.muted).lineLimit(1)
             Text(book.sourceName.uppercased()).font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(NocturnePalette.brass)
+            if let downloadURL = book.downloadURL {
+                Button {
+                    Task {
+                        isDownloading = true
+                        downloadMessage = nil
+                        defer { isDownloading = false }
+                        do {
+                            try await library.downloadAndImport(downloadURL, title: book.title, preferredExtension: book.downloadFormat)
+                            downloadMessage = "Saved offline"
+                        } catch { downloadMessage = error.localizedDescription }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isDownloading { ProgressView().tint(NocturnePalette.background) }
+                        else { Image(systemName: "arrow.down.circle") }
+                        Text(isDownloading ? "Downloading…" : "Download")
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(maxWidth: .infinity).padding(.vertical, 9)
+                    .background(NocturnePalette.brass, in: Capsule())
+                    .foregroundStyle(NocturnePalette.background)
+                }
+                .disabled(isDownloading)
+            } else {
+                Text("No download link").font(.system(size: 10)).foregroundStyle(NocturnePalette.muted)
+            }
+            if let downloadMessage {
+                Text(downloadMessage).font(.system(size: 10)).foregroundStyle(downloadMessage == "Saved offline" ? NocturnePalette.brass : .red).lineLimit(2)
+            }
         }
     }
 }
